@@ -3,33 +3,152 @@
 
 import json
 import os
+import struct
 from typing import Any
 
-import pymssql
+import pyodbc
+import sqlparse
 from mcp.server import Server
 from mcp.server.stdio import stdio_server
 from mcp.types import TextContent, Tool
+
+# Security configuration
+READONLY_MODE = os.getenv("MSSQL_READONLY", "true").lower() in ("true", "1", "yes")
 
 # Database configuration from environment variables
 DB_CONFIG = {
     "server": os.getenv("MSSQL_SERVER", "localhost"),
     "database": os.getenv("MSSQL_DATABASE", "master"),
-    "user": os.getenv("MSSQL_USER", "sa"),
+    "user": os.getenv("MSSQL_USER", ""),
     "password": os.getenv("MSSQL_PASSWORD", ""),
     "port": os.getenv("MSSQL_PORT", "1433"),
+    "driver": os.getenv("MSSQL_DRIVER", "ODBC Driver 18 for SQL Server"),
+    "encrypt": os.getenv("MSSQL_ENCRYPT", "yes"),
+    "trust_server_certificate": os.getenv("MSSQL_TRUST_SERVER_CERTIFICATE", "no"),
+    "auth_mode": os.getenv("MSSQL_AUTH_MODE", "sql"),  # sql, windows, azure
 }
+
+# Blocked SQL statement types when in readonly mode
+BLOCKED_STATEMENT_TYPES = {
+    "INSERT",
+    "UPDATE",
+    "DELETE",
+    "DROP",
+    "CREATE",
+    "ALTER",
+    "TRUNCATE",
+    "MERGE",
+    "EXEC",
+    "EXECUTE",
+    "GRANT",
+    "REVOKE",
+    "DENY",
+}
+
+
+def validate_query(sql: str) -> tuple[bool, str]:
+    """Validate SQL query against readonly restrictions.
+
+    Returns:
+        Tuple of (is_valid, error_message). If is_valid is True, error_message is empty.
+    """
+    if not READONLY_MODE:
+        return True, ""
+
+    try:
+        parsed = sqlparse.parse(sql)
+        for statement in parsed:
+            # Get the statement type
+            stmt_type = statement.get_type()
+            if stmt_type and stmt_type.upper() in BLOCKED_STATEMENT_TYPES:
+                return False, f"Blocked: {stmt_type} statements are not allowed in read-only mode. Set MSSQL_READONLY=false to enable write operations."
+
+            # Also check for dangerous keywords at the start of tokens
+            tokens = [t for t in statement.tokens if not t.is_whitespace]
+            if tokens:
+                first_token = str(tokens[0]).upper().strip()
+                # Check if it starts with a blocked keyword
+                for blocked in BLOCKED_STATEMENT_TYPES:
+                    if first_token.startswith(blocked):
+                        return False, f"Blocked: {blocked} statements are not allowed in read-only mode. Set MSSQL_READONLY=false to enable write operations."
+
+    except Exception as e:
+        # If parsing fails, be conservative and block in readonly mode
+        return False, f"Query validation failed: {str(e)}. Unable to verify query safety in read-only mode."
+
+    return True, ""
+
+
+def get_azure_token() -> bytes:
+    """Get Azure AD token for database authentication.
+
+    Requires azure-identity package: pip install mssql-agent-mcp[azure]
+    """
+    try:
+        from azure.identity import DefaultAzureCredential
+    except ImportError:
+        raise ImportError(
+            "Azure AD authentication requires the azure-identity package. "
+            "Install with: pip install mssql-agent-mcp[azure]"
+        )
+
+    credential = DefaultAzureCredential()
+    token = credential.get_token("https://database.windows.net/.default")
+
+    # Convert token to bytes format expected by pyodbc
+    token_bytes = token.token.encode("utf-16-le")
+    token_struct = struct.pack(f"<I{len(token_bytes)}s", len(token_bytes), token_bytes)
+    return token_struct
 
 
 def get_connection():
     """Create and return a database connection."""
-    return pymssql.connect(
-        server=DB_CONFIG["server"],
-        database=DB_CONFIG["database"],
-        user=DB_CONFIG["user"],
-        password=DB_CONFIG["password"],
-        port=DB_CONFIG["port"],
-        as_dict=True,
-    )
+    auth_mode = DB_CONFIG["auth_mode"].lower()
+
+    # Build base connection string
+    conn_str_parts = [
+        f"DRIVER={{{DB_CONFIG['driver']}}}",
+        f"SERVER={DB_CONFIG['server']},{DB_CONFIG['port']}",
+        f"DATABASE={DB_CONFIG['database']}",
+        f"Encrypt={DB_CONFIG['encrypt']}",
+        f"TrustServerCertificate={DB_CONFIG['trust_server_certificate']}",
+    ]
+
+    if auth_mode == "windows":
+        # Windows Authentication (Integrated Security)
+        conn_str_parts.append("Trusted_Connection=yes")
+        conn_str = ";".join(conn_str_parts)
+        return pyodbc.connect(conn_str)
+
+    elif auth_mode == "azure":
+        # Azure AD Authentication
+        conn_str = ";".join(conn_str_parts)
+        token_struct = get_azure_token()
+        return pyodbc.connect(conn_str, attrs_before={1256: token_struct})
+
+    else:
+        # SQL Server Authentication (default)
+        conn_str_parts.extend([
+            f"UID={DB_CONFIG['user']}",
+            f"PWD={DB_CONFIG['password']}",
+        ])
+        conn_str = ";".join(conn_str_parts)
+        return pyodbc.connect(conn_str)
+
+
+def rows_to_dicts(cursor) -> list[dict]:
+    """Convert pyodbc cursor results to list of dictionaries."""
+    columns = [column[0] for column in cursor.description] if cursor.description else []
+    return [dict(zip(columns, row)) for row in cursor.fetchall()]
+
+
+def row_to_dict(cursor) -> dict | None:
+    """Convert single pyodbc cursor result to dictionary."""
+    if not cursor.description:
+        return None
+    columns = [column[0] for column in cursor.description]
+    row = cursor.fetchone()
+    return dict(zip(columns, row)) if row else None
 
 
 def format_result(data: Any) -> str:
@@ -40,43 +159,75 @@ def format_result(data: Any) -> str:
 # Tool implementations
 def execute_query(sql: str) -> str:
     """Execute a SQL query and return results."""
-    with get_connection() as conn, conn.cursor() as cursor:
+    # Validate query in readonly mode
+    is_valid, error_msg = validate_query(sql)
+    if not is_valid:
+        return format_result({"error": error_msg})
+
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
         cursor.execute(sql)
-        rows = cursor.fetchall()
-        if rows:
-            return format_result(rows)
+        if cursor.description:
+            rows = rows_to_dicts(cursor)
+            return format_result(rows) if rows else "Query executed successfully. No rows returned."
         return "Query executed successfully. No rows returned."
+    finally:
+        conn.close()
 
 
 def execute_statement(sql: str) -> str:
     """Execute a SQL statement and return affected rows count."""
-    with get_connection() as conn, conn.cursor() as cursor:
+    # Block in readonly mode
+    if READONLY_MODE:
+        return format_result({
+            "error": "Write operations are disabled in read-only mode. Set MSSQL_READONLY=false to enable write operations."
+        })
+
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
         cursor.execute(sql)
         conn.commit()
         return f"Statement executed successfully. Rows affected: {cursor.rowcount}"
+    finally:
+        conn.close()
 
 
 def list_tables(schema: str | None = None) -> str:
     """List all tables in the current database."""
-    query = """
-        SELECT
-            TABLE_SCHEMA as [schema],
-            TABLE_NAME as [table],
-            TABLE_TYPE as [type]
-        FROM INFORMATION_SCHEMA.TABLES
-    """
-    if schema:
-        query += f" WHERE TABLE_SCHEMA = '{schema}'"
-    query += " ORDER BY TABLE_SCHEMA, TABLE_NAME"
-
-    with get_connection() as conn, conn.cursor() as cursor:
-        cursor.execute(query)
-        return format_result(cursor.fetchall())
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
+        if schema:
+            query = """
+                SELECT
+                    TABLE_SCHEMA as [schema],
+                    TABLE_NAME as [table],
+                    TABLE_TYPE as [type]
+                FROM INFORMATION_SCHEMA.TABLES
+                WHERE TABLE_SCHEMA = ?
+                ORDER BY TABLE_SCHEMA, TABLE_NAME
+            """
+            cursor.execute(query, (schema,))
+        else:
+            query = """
+                SELECT
+                    TABLE_SCHEMA as [schema],
+                    TABLE_NAME as [table],
+                    TABLE_TYPE as [type]
+                FROM INFORMATION_SCHEMA.TABLES
+                ORDER BY TABLE_SCHEMA, TABLE_NAME
+            """
+            cursor.execute(query)
+        return format_result(rows_to_dicts(cursor))
+    finally:
+        conn.close()
 
 
 def describe_table(table: str, schema: str = "dbo") -> str:
     """Get the schema/structure of a specific table."""
-    query = f"""
+    query = """
         SELECT
             c.COLUMN_NAME as [column],
             c.DATA_TYPE as [type],
@@ -96,12 +247,16 @@ def describe_table(table: str, schema: str = "dbo") -> str:
         ) pk ON c.TABLE_SCHEMA = pk.TABLE_SCHEMA
             AND c.TABLE_NAME = pk.TABLE_NAME
             AND c.COLUMN_NAME = pk.COLUMN_NAME
-        WHERE c.TABLE_NAME = '{table}' AND c.TABLE_SCHEMA = '{schema}'
+        WHERE c.TABLE_NAME = ? AND c.TABLE_SCHEMA = ?
         ORDER BY c.ORDINAL_POSITION
     """
-    with get_connection() as conn, conn.cursor() as cursor:
-        cursor.execute(query)
-        return format_result(cursor.fetchall())
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute(query, (table, schema))
+        return format_result(rows_to_dicts(cursor))
+    finally:
+        conn.close()
 
 
 def list_databases() -> str:
@@ -115,9 +270,13 @@ def list_databases() -> str:
         FROM sys.databases
         ORDER BY name
     """
-    with get_connection() as conn, conn.cursor() as cursor:
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
         cursor.execute(query)
-        return format_result(cursor.fetchall())
+        return format_result(rows_to_dicts(cursor))
+    finally:
+        conn.close()
 
 
 def get_table_sample(table: str, schema: str = "dbo", limit: int = 10) -> str:
@@ -128,14 +287,18 @@ def get_table_sample(table: str, schema: str = "dbo", limit: int = 10) -> str:
     safe_limit = min(max(1, int(limit)), 1000)
 
     query = f"SELECT TOP {safe_limit} * FROM [{safe_schema}].[{safe_table}]"
-    with get_connection() as conn, conn.cursor() as cursor:
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
         cursor.execute(query)
-        return format_result(cursor.fetchall())
+        return format_result(rows_to_dicts(cursor))
+    finally:
+        conn.close()
 
 
 def get_table_indexes(table: str, schema: str = "dbo") -> str:
     """Get indexes defined on a table."""
-    query = f"""
+    query = """
         SELECT
             i.name as [index_name],
             i.type_desc as [index_type],
@@ -147,18 +310,22 @@ def get_table_indexes(table: str, schema: str = "dbo") -> str:
         JOIN sys.columns c ON ic.object_id = c.object_id AND ic.column_id = c.column_id
         JOIN sys.tables t ON i.object_id = t.object_id
         JOIN sys.schemas s ON t.schema_id = s.schema_id
-        WHERE t.name = '{table}' AND s.name = '{schema}'
+        WHERE t.name = ? AND s.name = ?
         GROUP BY i.name, i.type_desc, i.is_unique, i.is_primary_key
         ORDER BY i.name
     """
-    with get_connection() as conn, conn.cursor() as cursor:
-        cursor.execute(query)
-        return format_result(cursor.fetchall())
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute(query, (table, schema))
+        return format_result(rows_to_dicts(cursor))
+    finally:
+        conn.close()
 
 
 def get_foreign_keys(table: str, schema: str = "dbo") -> str:
     """Get foreign key relationships for a table."""
-    query = f"""
+    query = """
         SELECT
             fk.name as [constraint_name],
             OBJECT_SCHEMA_NAME(fk.parent_object_id) as [from_schema],
@@ -171,18 +338,22 @@ def get_foreign_keys(table: str, schema: str = "dbo") -> str:
         JOIN sys.foreign_key_columns fkc ON fk.object_id = fkc.constraint_object_id
         JOIN sys.tables t ON fk.parent_object_id = t.object_id
         JOIN sys.schemas s ON t.schema_id = s.schema_id
-        WHERE t.name = '{table}' AND s.name = '{schema}'
+        WHERE t.name = ? AND s.name = ?
         ORDER BY fk.name
     """
-    with get_connection() as conn, conn.cursor() as cursor:
-        cursor.execute(query)
-        return format_result(cursor.fetchall())
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute(query, (table, schema))
+        return format_result(rows_to_dicts(cursor))
+    finally:
+        conn.close()
 
 
 def list_procedures(schema: str | None = None, include_definition: bool = False) -> str:
     """List all stored procedures in the current database."""
     if include_definition:
-        query = """
+        base_query = """
             SELECT
                 SCHEMA_NAME(p.schema_id) as [schema],
                 p.name as [procedure_name],
@@ -198,7 +369,7 @@ def list_procedures(schema: str | None = None, include_definition: bool = False)
             LEFT JOIN sys.sql_modules m ON p.object_id = m.object_id
         """
     else:
-        query = """
+        base_query = """
             SELECT
                 SCHEMA_NAME(p.schema_id) as [schema],
                 p.name as [procedure_name],
@@ -212,13 +383,19 @@ def list_procedures(schema: str | None = None, include_definition: bool = False)
             FROM sys.procedures p
             LEFT JOIN sys.sql_modules m ON p.object_id = m.object_id
         """
-    if schema:
-        query += f" WHERE SCHEMA_NAME(p.schema_id) = '{schema}'"
-    query += " ORDER BY [schema], [procedure_name]"
 
-    with get_connection() as conn, conn.cursor() as cursor:
-        cursor.execute(query)
-        return format_result(cursor.fetchall())
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
+        if schema:
+            query = base_query + " WHERE SCHEMA_NAME(p.schema_id) = ? ORDER BY [schema], [procedure_name]"
+            cursor.execute(query, (schema,))
+        else:
+            query = base_query + " ORDER BY [schema], [procedure_name]"
+            cursor.execute(query)
+        return format_result(rows_to_dicts(cursor))
+    finally:
+        conn.close()
 
 
 def list_all_procedures(include_definition: bool = False, database_filter: str | None = None) -> str:
@@ -232,9 +409,13 @@ def list_all_procedures(include_definition: bool = False, database_filter: str |
         ORDER BY name
     """
 
-    with get_connection() as conn, conn.cursor() as cursor:
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
         cursor.execute(db_query)
-        databases = [row["name"] for row in cursor.fetchall()]
+        databases = [row[0] for row in cursor.fetchall()]
+    finally:
+        conn.close()
 
     if database_filter:
         databases = [db for db in databases if database_filter.lower() in db.lower()]
@@ -243,10 +424,12 @@ def list_all_procedures(include_definition: bool = False, database_filter: str |
 
     for db_name in databases:
         try:
+            # Sanitize database name for safe use in query
+            safe_db_name = "".join(c for c in db_name if c.isalnum() or c in "_-")
             if include_definition:
                 query = f"""
                     SELECT
-                        '{db_name}' as [database],
+                        '{safe_db_name}' as [database],
                         SCHEMA_NAME(p.schema_id) as [schema],
                         p.name as [procedure_name],
                         p.create_date,
@@ -257,14 +440,14 @@ def list_all_procedures(include_definition: bool = False, database_filter: str |
                             ELSE 'Visible'
                         END as [definition_status],
                         m.definition as [definition]
-                    FROM [{db_name}].sys.procedures p
-                    LEFT JOIN [{db_name}].sys.sql_modules m ON p.object_id = m.object_id
+                    FROM [{safe_db_name}].sys.procedures p
+                    LEFT JOIN [{safe_db_name}].sys.sql_modules m ON p.object_id = m.object_id
                     ORDER BY SCHEMA_NAME(p.schema_id), p.name
                 """
             else:
                 query = f"""
                     SELECT
-                        '{db_name}' as [database],
+                        '{safe_db_name}' as [database],
                         SCHEMA_NAME(p.schema_id) as [schema],
                         p.name as [procedure_name],
                         p.create_date,
@@ -274,15 +457,19 @@ def list_all_procedures(include_definition: bool = False, database_filter: str |
                             WHEN m.definition IS NULL THEN 'Encrypted'
                             ELSE 'Visible'
                         END as [definition_status]
-                    FROM [{db_name}].sys.procedures p
-                    LEFT JOIN [{db_name}].sys.sql_modules m ON p.object_id = m.object_id
+                    FROM [{safe_db_name}].sys.procedures p
+                    LEFT JOIN [{safe_db_name}].sys.sql_modules m ON p.object_id = m.object_id
                     ORDER BY SCHEMA_NAME(p.schema_id), p.name
                 """
 
-            with get_connection() as conn, conn.cursor() as cursor:
+            conn = get_connection()
+            try:
+                cursor = conn.cursor()
                 cursor.execute(query)
-                procedures = cursor.fetchall()
+                procedures = rows_to_dicts(cursor)
                 all_procedures.extend(procedures)
+            finally:
+                conn.close()
         except Exception as e:
             # Skip databases we can't access
             all_procedures.append({"database": db_name, "error": f"Cannot access database: {str(e)}"})
@@ -292,7 +479,7 @@ def list_all_procedures(include_definition: bool = False, database_filter: str |
 
 def get_procedure_details(procedure: str, schema: str = "dbo") -> str:
     """Get detailed information about a specific stored procedure including its definition."""
-    query = f"""
+    query = """
         SELECT
             SCHEMA_NAME(p.schema_id) as [schema],
             p.name as [procedure_name],
@@ -306,19 +493,23 @@ def get_procedure_details(procedure: str, schema: str = "dbo") -> str:
             m.is_schema_bound
         FROM sys.procedures p
         LEFT JOIN sys.sql_modules m ON p.object_id = m.object_id
-        WHERE p.name = '{procedure}' AND SCHEMA_NAME(p.schema_id) = '{schema}'
+        WHERE p.name = ? AND SCHEMA_NAME(p.schema_id) = ?
     """
-    with get_connection() as conn, conn.cursor() as cursor:
-        cursor.execute(query)
-        result = cursor.fetchone()
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute(query, (procedure, schema))
+        result = row_to_dict(cursor)
         if result:
             return format_result(result)
         return format_result({"error": f"Procedure '{schema}.{procedure}' not found"})
+    finally:
+        conn.close()
 
 
 def get_procedure_parameters(procedure: str, schema: str = "dbo") -> str:
     """Get parameters for a specific stored procedure."""
-    query = f"""
+    query = """
         SELECT
             par.name as [parameter_name],
             TYPE_NAME(par.user_type_id) as [data_type],
@@ -331,12 +522,16 @@ def get_procedure_parameters(procedure: str, schema: str = "dbo") -> str:
         FROM sys.procedures p
         JOIN sys.parameters par ON p.object_id = par.object_id
         JOIN sys.schemas s ON p.schema_id = s.schema_id
-        WHERE p.name = '{procedure}' AND s.name = '{schema}'
+        WHERE p.name = ? AND s.name = ?
         ORDER BY par.parameter_id
     """
-    with get_connection() as conn, conn.cursor() as cursor:
-        cursor.execute(query)
-        return format_result(cursor.fetchall())
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute(query, (procedure, schema))
+        return format_result(rows_to_dicts(cursor))
+    finally:
+        conn.close()
 
 
 def export_procedures_to_files(output_dir: str, databases: list[str] | None = None) -> str:
@@ -374,9 +569,13 @@ def export_procedures_to_files(output_dir: str, databases: list[str] | None = No
               AND name NOT IN ('master', 'tempdb', 'model', 'msdb')
             ORDER BY name
         """
-        with get_connection() as conn, conn.cursor() as cursor:
+        conn = get_connection()
+        try:
+            cursor = conn.cursor()
             cursor.execute(db_query)
-            db_list = [row["name"] for row in cursor.fetchall()]
+            db_list = [row[0] for row in cursor.fetchall()]
+        finally:
+            conn.close()
 
     output_path = Path(output_dir)
     output_path.mkdir(parents=True, exist_ok=True)
@@ -387,6 +586,8 @@ def export_procedures_to_files(output_dir: str, databases: list[str] | None = No
         db_summary = {"database": db_name, "schemas": [], "total_procedures": 0, "errors": []}
 
         try:
+            # Sanitize database name for safe use in query
+            safe_db_name = "".join(c for c in db_name if c.isalnum() or c in "_-")
             # Query to get all procedures with definitions from this database
             query = f"""
                 SELECT
@@ -395,15 +596,19 @@ def export_procedures_to_files(output_dir: str, databases: list[str] | None = No
                     p.create_date,
                     p.modify_date,
                     m.definition
-                FROM [{db_name}].sys.procedures p
-                JOIN [{db_name}].sys.schemas s ON p.schema_id = s.schema_id
-                LEFT JOIN [{db_name}].sys.sql_modules m ON p.object_id = m.object_id
+                FROM [{safe_db_name}].sys.procedures p
+                JOIN [{safe_db_name}].sys.schemas s ON p.schema_id = s.schema_id
+                LEFT JOIN [{safe_db_name}].sys.sql_modules m ON p.object_id = m.object_id
                 ORDER BY s.name, p.name
             """
 
-            with get_connection() as conn, conn.cursor() as cursor:
+            conn = get_connection()
+            try:
+                cursor = conn.cursor()
                 cursor.execute(query)
-                procedures = cursor.fetchall()
+                procedures = rows_to_dicts(cursor)
+            finally:
+                conn.close()
 
             if not procedures:
                 db_summary["errors"].append("No procedures found")
@@ -569,17 +774,23 @@ def update_procedure_from_file(file_path: str) -> str:
         )
 
     # Verify procedure exists in database
+    # Sanitize database name for safe use in query
+    safe_db_name = "".join(c for c in database_name if c.isalnum() or c in "_-")
     verify_query = f"""
         SELECT p.name, s.name as schema_name
-        FROM [{database_name}].sys.procedures p
-        JOIN [{database_name}].sys.schemas s ON p.schema_id = s.schema_id
-        WHERE p.name = %s AND s.name = %s
+        FROM [{safe_db_name}].sys.procedures p
+        JOIN [{safe_db_name}].sys.schemas s ON p.schema_id = s.schema_id
+        WHERE p.name = ? AND s.name = ?
     """
 
     try:
-        with get_connection() as conn, conn.cursor() as cursor:
+        conn = get_connection()
+        try:
+            cursor = conn.cursor()
             cursor.execute(verify_query, (procedure_name, schema_name))
-            proc_info = cursor.fetchone()
+            proc_info = row_to_dict(cursor)
+        finally:
+            conn.close()
 
         if not proc_info:
             return format_result(
@@ -593,14 +804,25 @@ def update_procedure_from_file(file_path: str) -> str:
     except Exception as e:
         return format_result({"success": False, "error": f"Error verifying procedure: {str(e)}"})
 
+    # Check readonly mode before executing write operation
+    if READONLY_MODE:
+        return format_result({
+            "success": False,
+            "error": "Write operations are disabled in read-only mode. Set MSSQL_READONLY=false to enable write operations."
+        })
+
     # Execute the ALTER PROCEDURE statement
     try:
-        with get_connection() as conn, conn.cursor() as cursor:
+        conn = get_connection()
+        try:
+            cursor = conn.cursor()
             # Switch to the target database
-            cursor.execute(f"USE [{database_name}]")
+            cursor.execute(f"USE [{safe_db_name}]")
             # Execute the ALTER statement
             cursor.execute(sql_content)
             conn.commit()
+        finally:
+            conn.close()
 
         return format_result(
             {
@@ -649,14 +871,18 @@ def list_agent_jobs() -> str:
             AND ja.session_id = (SELECT MAX(session_id) FROM msdb.dbo.sysjobactivity)
         ORDER BY j.name
     """
-    with get_connection() as conn, conn.cursor() as cursor:
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
         cursor.execute(query)
-        return format_result(cursor.fetchall())
+        return format_result(rows_to_dicts(cursor))
+    finally:
+        conn.close()
 
 
 def get_job_steps(job_name: str) -> str:
     """Get all steps for a specific SQL Server Agent job."""
-    query = f"""
+    query = """
         SELECT
             js.step_id,
             js.step_name,
@@ -681,17 +907,21 @@ def get_job_steps(job_name: str) -> str:
             js.retry_interval
         FROM msdb.dbo.sysjobsteps js
         JOIN msdb.dbo.sysjobs j ON js.job_id = j.job_id
-        WHERE j.name = '{job_name}'
+        WHERE j.name = ?
         ORDER BY js.step_id
     """
-    with get_connection() as conn, conn.cursor() as cursor:
-        cursor.execute(query)
-        return format_result(cursor.fetchall())
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute(query, (job_name,))
+        return format_result(rows_to_dicts(cursor))
+    finally:
+        conn.close()
 
 
 def get_job_details(job_name: str) -> str:
     """Get detailed settings and status of a specific SQL Server Agent job."""
-    query = f"""
+    query = """
         SELECT
             j.job_id,
             j.name as job_name,
@@ -744,16 +974,20 @@ def get_job_details(job_name: str) -> str:
             ) as last_run_duration_seconds
         FROM msdb.dbo.sysjobs j
         LEFT JOIN msdb.dbo.syscategories c ON j.category_id = c.category_id
-        WHERE j.name = '{job_name}'
+        WHERE j.name = ?
     """
-    with get_connection() as conn, conn.cursor() as cursor:
-        cursor.execute(query)
-        return format_result(cursor.fetchall())
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute(query, (job_name,))
+        return format_result(rows_to_dicts(cursor))
+    finally:
+        conn.close()
 
 
 def get_job_schedules(job_name: str) -> str:
     """Get schedules for a specific SQL Server Agent job."""
-    query = f"""
+    query = """
         SELECT
             s.schedule_id,
             s.name as schedule_name,
@@ -783,12 +1017,16 @@ def get_job_schedules(job_name: str) -> str:
         FROM msdb.dbo.sysschedules s
         JOIN msdb.dbo.sysjobschedules js ON s.schedule_id = js.schedule_id
         JOIN msdb.dbo.sysjobs j ON js.job_id = j.job_id
-        WHERE j.name = '{job_name}'
+        WHERE j.name = ?
         ORDER BY s.name
     """
-    with get_connection() as conn, conn.cursor() as cursor:
-        cursor.execute(query)
-        return format_result(cursor.fetchall())
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute(query, (job_name,))
+        return format_result(rows_to_dicts(cursor))
+    finally:
+        conn.close()
 
 
 def get_job_history(job_name: str, limit: int = 50) -> str:
@@ -813,12 +1051,16 @@ def get_job_history(job_name: str, limit: int = 50) -> str:
             jh.message
         FROM msdb.dbo.sysjobhistory jh
         JOIN msdb.dbo.sysjobs j ON jh.job_id = j.job_id
-        WHERE j.name = '{job_name}'
+        WHERE j.name = ?
         ORDER BY jh.run_date DESC, jh.run_time DESC, jh.step_id
     """
-    with get_connection() as conn, conn.cursor() as cursor:
-        cursor.execute(query)
-        return format_result(cursor.fetchall())
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute(query, (job_name,))
+        return format_result(rows_to_dicts(cursor))
+    finally:
+        conn.close()
 
 
 def extract_procedure_calls(sql_command: str) -> list[dict]:
@@ -879,38 +1121,38 @@ def get_procedure_definition(database: str, schema: str, procedure: str) -> str 
 
     # Build the query based on whether we have a database name
     # Use cross-database query with sys.sql_modules
-    if database:
-        # Escape single quotes in identifiers for safety
-        db_safe = database.replace("'", "''")
-        schema_safe = schema.replace("'", "''")
-        proc_safe = procedure.replace("'", "''")
-        query = f"""
-            SELECT m.definition
-            FROM [{db_safe}].sys.sql_modules m
-            JOIN [{db_safe}].sys.objects o ON m.object_id = o.object_id
-            JOIN [{db_safe}].sys.schemas s ON o.schema_id = s.schema_id
-            WHERE o.name = '{proc_safe}' AND s.name = '{schema_safe}' AND o.type = 'P'
-        """
-    else:
-        schema_safe = schema.replace("'", "''")
-        proc_safe = procedure.replace("'", "''")
-        query = f"""
-            SELECT m.definition
-            FROM sys.sql_modules m
-            JOIN sys.objects o ON m.object_id = o.object_id
-            JOIN sys.schemas s ON o.schema_id = s.schema_id
-            WHERE o.name = '{proc_safe}' AND s.name = '{schema_safe}' AND o.type = 'P'
-        """
-
+    conn = get_connection()
     try:
-        with get_connection() as conn, conn.cursor() as cursor:
-            cursor.execute(query)
-            result = cursor.fetchone()
-            if result and result.get("definition"):
-                return result["definition"]
+        cursor = conn.cursor()
+        if database:
+            # Sanitize database name for safe use in query
+            db_safe = "".join(c for c in database if c.isalnum() or c in "_-")
+            query = f"""
+                SELECT m.definition
+                FROM [{db_safe}].sys.sql_modules m
+                JOIN [{db_safe}].sys.objects o ON m.object_id = o.object_id
+                JOIN [{db_safe}].sys.schemas s ON o.schema_id = s.schema_id
+                WHERE o.name = ? AND s.name = ? AND o.type = 'P'
+            """
+            cursor.execute(query, (procedure, schema))
+        else:
+            query = """
+                SELECT m.definition
+                FROM sys.sql_modules m
+                JOIN sys.objects o ON m.object_id = o.object_id
+                JOIN sys.schemas s ON o.schema_id = s.schema_id
+                WHERE o.name = ? AND s.name = ? AND o.type = 'P'
+            """
+            cursor.execute(query, (procedure, schema))
+
+        result = row_to_dict(cursor)
+        if result and result.get("definition"):
+            return result["definition"]
     except Exception:
         # Log error for debugging but don't fail
         pass
+    finally:
+        conn.close()
 
     return None
 
@@ -1045,18 +1287,22 @@ def export_enabled_jobs_to_files(output_dir: str) -> str:
         ORDER BY j.name, s.name
     """
 
-    with get_connection() as conn, conn.cursor() as cursor:
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
         # Get steps
         cursor.execute(steps_query)
-        steps_rows = cursor.fetchall()
+        steps_rows = rows_to_dicts(cursor)
 
         # Get job info
         cursor.execute(jobs_info_query)
-        jobs_info_rows = cursor.fetchall()
+        jobs_info_rows = rows_to_dicts(cursor)
 
         # Get schedules
         cursor.execute(schedules_query)
-        schedules_rows = cursor.fetchall()
+        schedules_rows = rows_to_dicts(cursor)
+    finally:
+        conn.close()
 
     if not steps_rows:
         return "No enabled jobs found in the database."
@@ -1282,12 +1528,16 @@ def update_job_step_from_file(file_path: str) -> str:
             js.database_name
         FROM msdb.dbo.sysjobs j
         INNER JOIN msdb.dbo.sysjobsteps js ON j.job_id = js.job_id
-        WHERE j.name = %s AND js.step_id = %s
+        WHERE j.name = ? AND js.step_id = ?
     """
 
-    with get_connection() as conn, conn.cursor() as cursor:
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
         cursor.execute(verify_query, (actual_job_name, step_id))
-        step_info = cursor.fetchone()
+        step_info = row_to_dict(cursor)
+    finally:
+        conn.close()
 
     if not step_info:
         return format_result(
@@ -1305,18 +1555,29 @@ def update_job_step_from_file(file_path: str) -> str:
             }
         )
 
+    # Check readonly mode before executing write operation
+    if READONLY_MODE:
+        return format_result({
+            "success": False,
+            "error": "Write operations are disabled in read-only mode. Set MSSQL_READONLY=false to enable write operations."
+        })
+
     # Update the job step using sp_update_jobstep
     update_query = """
         EXEC msdb.dbo.sp_update_jobstep
-            @job_name = %s,
-            @step_id = %s,
-            @command = %s
+            @job_name = ?,
+            @step_id = ?,
+            @command = ?
     """
 
     try:
-        with get_connection() as conn, conn.cursor() as cursor:
+        conn = get_connection()
+        try:
+            cursor = conn.cursor()
             cursor.execute(update_query, (actual_job_name, step_id, sql_command))
             conn.commit()
+        finally:
+            conn.close()
 
         return format_result(
             {
@@ -1358,7 +1619,9 @@ def validate_sql_syntax(sql: str) -> dict:
 
     # Try to validate using SET PARSEONLY (parses without executing)
     try:
-        with get_connection() as conn, conn.cursor() as cursor:
+        conn = get_connection()
+        try:
+            cursor = conn.cursor()
             # SET PARSEONLY ON makes SQL Server only parse the query without executing
             cursor.execute("SET PARSEONLY ON")
             try:
@@ -1367,6 +1630,8 @@ def validate_sql_syntax(sql: str) -> dict:
                 return {"valid": False, "error": f"SQL syntax error: {str(parse_error)}"}
             finally:
                 cursor.execute("SET PARSEONLY OFF")
+        finally:
+            conn.close()
 
         return {"valid": True, "error": None}
 
@@ -1411,12 +1676,16 @@ def get_next_available_step_id(job_dir, job_name: str = None) -> int:
                 SELECT step_id
                 FROM msdb.dbo.sysjobsteps js
                 JOIN msdb.dbo.sysjobs j ON js.job_id = j.job_id
-                WHERE j.name = %s
+                WHERE j.name = ?
                 ORDER BY step_id
             """
-            with get_connection() as conn, conn.cursor() as cursor:
+            conn = get_connection()
+            try:
+                cursor = conn.cursor()
                 cursor.execute(query, (job_name,))
-                db_step_ids = [row["step_id"] for row in cursor.fetchall()]
+                db_step_ids = [row[0] for row in cursor.fetchall()]
+            finally:
+                conn.close()
         except Exception:
             pass
 
@@ -1569,11 +1838,15 @@ def create_job_step_from_file(file_path: str, database_name: str = None, auto_re
     step_name_from_file = match.group(2).replace("_", " ")  # Convert underscores back to spaces
 
     # Verify the job exists in the database
-    verify_job_query = "SELECT job_id, name FROM msdb.dbo.sysjobs WHERE name = %s"
+    verify_job_query = "SELECT job_id, name FROM msdb.dbo.sysjobs WHERE name = ?"
 
-    with get_connection() as conn, conn.cursor() as cursor:
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
         cursor.execute(verify_job_query, (actual_job_name,))
-        job_info_db = cursor.fetchone()
+        job_info_db = row_to_dict(cursor)
+    finally:
+        conn.close()
 
     if not job_info_db:
         return format_result({"success": False, "error": f"Job not found in database: '{actual_job_name}'"})
@@ -1583,12 +1856,16 @@ def create_job_step_from_file(file_path: str, database_name: str = None, auto_re
         SELECT step_id, step_name
         FROM msdb.dbo.sysjobsteps js
         JOIN msdb.dbo.sysjobs j ON js.job_id = j.job_id
-        WHERE j.name = %s AND js.step_id = %s
+        WHERE j.name = ? AND js.step_id = ?
     """
 
-    with get_connection() as conn, conn.cursor() as cursor:
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
         cursor.execute(check_step_query, (actual_job_name, step_id))
-        existing_step = cursor.fetchone()
+        existing_step = row_to_dict(cursor)
+    finally:
+        conn.close()
 
     if existing_step:
         # Step already exists - suggest using update or different step_id
@@ -1655,12 +1932,16 @@ def create_job_step_from_file(file_path: str, database_name: str = None, auto_re
         SELECT MAX(step_id) as max_step_id
         FROM msdb.dbo.sysjobsteps js
         JOIN msdb.dbo.sysjobs j ON js.job_id = j.job_id
-        WHERE j.name = %s
+        WHERE j.name = ?
     """
 
-    with get_connection() as conn, conn.cursor() as cursor:
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
         cursor.execute(max_step_query, (actual_job_name,))
-        max_step_result = cursor.fetchone()  # noqa: F841 - kept for future use
+        max_step_result = row_to_dict(cursor)  # noqa: F841 - kept for future use
+    finally:
+        conn.close()
 
     # Determine on_success_action
     # 1 = Quit with success, 3 = Go to next step
@@ -1668,23 +1949,32 @@ def create_job_step_from_file(file_path: str, database_name: str = None, auto_re
     on_success_action = 1  # Default: Quit with success (for last step)
     on_fail_action = 2  # Quit with failure
 
+    # Check readonly mode before executing write operation
+    if READONLY_MODE:
+        return format_result({
+            "success": False,
+            "error": "Write operations are disabled in read-only mode. Set MSSQL_READONLY=false to enable write operations."
+        })
+
     # Create the job step using sp_add_jobstep
     create_step_query = """
         EXEC msdb.dbo.sp_add_jobstep
-            @job_name = %s,
-            @step_id = %s,
-            @step_name = %s,
+            @job_name = ?,
+            @step_id = ?,
+            @step_name = ?,
             @subsystem = N'TSQL',
-            @command = %s,
-            @database_name = %s,
-            @on_success_action = %s,
-            @on_fail_action = %s,
+            @command = ?,
+            @database_name = ?,
+            @on_success_action = ?,
+            @on_fail_action = ?,
             @retry_attempts = 0,
             @retry_interval = 0
     """
 
     try:
-        with get_connection() as conn, conn.cursor() as cursor:
+        conn = get_connection()
+        try:
+            cursor = conn.cursor()
             cursor.execute(
                 create_step_query,
                 (
@@ -1698,6 +1988,8 @@ def create_job_step_from_file(file_path: str, database_name: str = None, auto_re
                 ),
             )
             conn.commit()
+        finally:
+            conn.close()
 
         # Update the file with proper header
         updated_content = f"""-- Job: {actual_job_name}
