@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
 """MSSQL MCP Server - Provides tools for interacting with Microsoft SQL Server databases."""
 
-import os
 import json
+import os
 from typing import Any
-from contextlib import asynccontextmanager
 
 import pymssql
 from mcp.server import Server
 from mcp.server.stdio import stdio_server
-from mcp.types import Tool, TextContent
+from mcp.types import TextContent, Tool
 
 # Database configuration from environment variables
 DB_CONFIG = {
@@ -41,22 +40,20 @@ def format_result(data: Any) -> str:
 # Tool implementations
 def execute_query(sql: str) -> str:
     """Execute a SQL query and return results."""
-    with get_connection() as conn:
-        with conn.cursor() as cursor:
-            cursor.execute(sql)
-            rows = cursor.fetchall()
-            if rows:
-                return format_result(rows)
-            return "Query executed successfully. No rows returned."
+    with get_connection() as conn, conn.cursor() as cursor:
+        cursor.execute(sql)
+        rows = cursor.fetchall()
+        if rows:
+            return format_result(rows)
+        return "Query executed successfully. No rows returned."
 
 
 def execute_statement(sql: str) -> str:
     """Execute a SQL statement and return affected rows count."""
-    with get_connection() as conn:
-        with conn.cursor() as cursor:
-            cursor.execute(sql)
-            conn.commit()
-            return f"Statement executed successfully. Rows affected: {cursor.rowcount}"
+    with get_connection() as conn, conn.cursor() as cursor:
+        cursor.execute(sql)
+        conn.commit()
+        return f"Statement executed successfully. Rows affected: {cursor.rowcount}"
 
 
 def list_tables(schema: str | None = None) -> str:
@@ -72,10 +69,9 @@ def list_tables(schema: str | None = None) -> str:
         query += f" WHERE TABLE_SCHEMA = '{schema}'"
     query += " ORDER BY TABLE_SCHEMA, TABLE_NAME"
 
-    with get_connection() as conn:
-        with conn.cursor() as cursor:
-            cursor.execute(query)
-            return format_result(cursor.fetchall())
+    with get_connection() as conn, conn.cursor() as cursor:
+        cursor.execute(query)
+        return format_result(cursor.fetchall())
 
 
 def describe_table(table: str, schema: str = "dbo") -> str:
@@ -103,10 +99,9 @@ def describe_table(table: str, schema: str = "dbo") -> str:
         WHERE c.TABLE_NAME = '{table}' AND c.TABLE_SCHEMA = '{schema}'
         ORDER BY c.ORDINAL_POSITION
     """
-    with get_connection() as conn:
-        with conn.cursor() as cursor:
-            cursor.execute(query)
-            return format_result(cursor.fetchall())
+    with get_connection() as conn, conn.cursor() as cursor:
+        cursor.execute(query)
+        return format_result(cursor.fetchall())
 
 
 def list_databases() -> str:
@@ -120,10 +115,9 @@ def list_databases() -> str:
         FROM sys.databases
         ORDER BY name
     """
-    with get_connection() as conn:
-        with conn.cursor() as cursor:
-            cursor.execute(query)
-            return format_result(cursor.fetchall())
+    with get_connection() as conn, conn.cursor() as cursor:
+        cursor.execute(query)
+        return format_result(cursor.fetchall())
 
 
 def get_table_sample(table: str, schema: str = "dbo", limit: int = 10) -> str:
@@ -134,10 +128,9 @@ def get_table_sample(table: str, schema: str = "dbo", limit: int = 10) -> str:
     safe_limit = min(max(1, int(limit)), 1000)
 
     query = f"SELECT TOP {safe_limit} * FROM [{safe_schema}].[{safe_table}]"
-    with get_connection() as conn:
-        with conn.cursor() as cursor:
-            cursor.execute(query)
-            return format_result(cursor.fetchall())
+    with get_connection() as conn, conn.cursor() as cursor:
+        cursor.execute(query)
+        return format_result(cursor.fetchall())
 
 
 def get_table_indexes(table: str, schema: str = "dbo") -> str:
@@ -158,10 +151,9 @@ def get_table_indexes(table: str, schema: str = "dbo") -> str:
         GROUP BY i.name, i.type_desc, i.is_unique, i.is_primary_key
         ORDER BY i.name
     """
-    with get_connection() as conn:
-        with conn.cursor() as cursor:
-            cursor.execute(query)
-            return format_result(cursor.fetchall())
+    with get_connection() as conn, conn.cursor() as cursor:
+        cursor.execute(query)
+        return format_result(cursor.fetchall())
 
 
 def get_foreign_keys(table: str, schema: str = "dbo") -> str:
@@ -182,10 +174,9 @@ def get_foreign_keys(table: str, schema: str = "dbo") -> str:
         WHERE t.name = '{table}' AND s.name = '{schema}'
         ORDER BY fk.name
     """
-    with get_connection() as conn:
-        with conn.cursor() as cursor:
-            cursor.execute(query)
-            return format_result(cursor.fetchall())
+    with get_connection() as conn, conn.cursor() as cursor:
+        cursor.execute(query)
+        return format_result(cursor.fetchall())
 
 
 def list_procedures(schema: str | None = None, include_definition: bool = False) -> str:
@@ -225,10 +216,9 @@ def list_procedures(schema: str | None = None, include_definition: bool = False)
         query += f" WHERE SCHEMA_NAME(p.schema_id) = '{schema}'"
     query += " ORDER BY [schema], [procedure_name]"
 
-    with get_connection() as conn:
-        with conn.cursor() as cursor:
-            cursor.execute(query)
-            return format_result(cursor.fetchall())
+    with get_connection() as conn, conn.cursor() as cursor:
+        cursor.execute(query)
+        return format_result(cursor.fetchall())
 
 
 def list_all_procedures(include_definition: bool = False, database_filter: str | None = None) -> str:
@@ -242,10 +232,9 @@ def list_all_procedures(include_definition: bool = False, database_filter: str |
         ORDER BY name
     """
 
-    with get_connection() as conn:
-        with conn.cursor() as cursor:
-            cursor.execute(db_query)
-            databases = [row['name'] for row in cursor.fetchall()]
+    with get_connection() as conn, conn.cursor() as cursor:
+        cursor.execute(db_query)
+        databases = [row["name"] for row in cursor.fetchall()]
 
     if database_filter:
         databases = [db for db in databases if database_filter.lower() in db.lower()]
@@ -290,17 +279,13 @@ def list_all_procedures(include_definition: bool = False, database_filter: str |
                     ORDER BY SCHEMA_NAME(p.schema_id), p.name
                 """
 
-            with get_connection() as conn:
-                with conn.cursor() as cursor:
-                    cursor.execute(query)
-                    procedures = cursor.fetchall()
-                    all_procedures.extend(procedures)
+            with get_connection() as conn, conn.cursor() as cursor:
+                cursor.execute(query)
+                procedures = cursor.fetchall()
+                all_procedures.extend(procedures)
         except Exception as e:
             # Skip databases we can't access
-            all_procedures.append({
-                'database': db_name,
-                'error': f'Cannot access database: {str(e)}'
-            })
+            all_procedures.append({"database": db_name, "error": f"Cannot access database: {str(e)}"})
 
     return format_result(all_procedures)
 
@@ -323,13 +308,12 @@ def get_procedure_details(procedure: str, schema: str = "dbo") -> str:
         LEFT JOIN sys.sql_modules m ON p.object_id = m.object_id
         WHERE p.name = '{procedure}' AND SCHEMA_NAME(p.schema_id) = '{schema}'
     """
-    with get_connection() as conn:
-        with conn.cursor() as cursor:
-            cursor.execute(query)
-            result = cursor.fetchone()
-            if result:
-                return format_result(result)
-            return format_result({"error": f"Procedure '{schema}.{procedure}' not found"})
+    with get_connection() as conn, conn.cursor() as cursor:
+        cursor.execute(query)
+        result = cursor.fetchone()
+        if result:
+            return format_result(result)
+        return format_result({"error": f"Procedure '{schema}.{procedure}' not found"})
 
 
 def get_procedure_parameters(procedure: str, schema: str = "dbo") -> str:
@@ -350,10 +334,9 @@ def get_procedure_parameters(procedure: str, schema: str = "dbo") -> str:
         WHERE p.name = '{procedure}' AND s.name = '{schema}'
         ORDER BY par.parameter_id
     """
-    with get_connection() as conn:
-        with conn.cursor() as cursor:
-            cursor.execute(query)
-            return format_result(cursor.fetchall())
+    with get_connection() as conn, conn.cursor() as cursor:
+        cursor.execute(query)
+        return format_result(cursor.fetchall())
 
 
 def export_procedures_to_files(output_dir: str, databases: list[str] | None = None) -> str:
@@ -374,9 +357,9 @@ def export_procedures_to_files(output_dir: str, databases: list[str] | None = No
 
     # Helper function to sanitize filenames
     def sanitize_filename(name: str) -> str:
-        sanitized = re.sub(r'[<>:"/\\|?*]', '_', name)
-        sanitized = re.sub(r'[\s]+', '_', sanitized)
-        sanitized = sanitized.strip('_ ')
+        sanitized = re.sub(r'[<>:"/\\|?*]', "_", name)
+        sanitized = re.sub(r"[\s]+", "_", sanitized)
+        sanitized = sanitized.strip("_ ")
         return sanitized
 
     # Get list of databases to export
@@ -391,26 +374,17 @@ def export_procedures_to_files(output_dir: str, databases: list[str] | None = No
               AND name NOT IN ('master', 'tempdb', 'model', 'msdb')
             ORDER BY name
         """
-        with get_connection() as conn:
-            with conn.cursor() as cursor:
-                cursor.execute(db_query)
-                db_list = [row['name'] for row in cursor.fetchall()]
+        with get_connection() as conn, conn.cursor() as cursor:
+            cursor.execute(db_query)
+            db_list = [row["name"] for row in cursor.fetchall()]
 
     output_path = Path(output_dir)
     output_path.mkdir(parents=True, exist_ok=True)
 
-    export_summary = {
-        'output_directory': str(output_path),
-        'databases': []
-    }
+    export_summary = {"output_directory": str(output_path), "databases": []}
 
     for db_name in db_list:
-        db_summary = {
-            'database': db_name,
-            'schemas': [],
-            'total_procedures': 0,
-            'errors': []
-        }
+        db_summary = {"database": db_name, "schemas": [], "total_procedures": 0, "errors": []}
 
         try:
             # Query to get all procedures with definitions from this database
@@ -427,14 +401,13 @@ def export_procedures_to_files(output_dir: str, databases: list[str] | None = No
                 ORDER BY s.name, p.name
             """
 
-            with get_connection() as conn:
-                with conn.cursor() as cursor:
-                    cursor.execute(query)
-                    procedures = cursor.fetchall()
+            with get_connection() as conn, conn.cursor() as cursor:
+                cursor.execute(query)
+                procedures = cursor.fetchall()
 
             if not procedures:
-                db_summary['errors'].append('No procedures found')
-                export_summary['databases'].append(db_summary)
+                db_summary["errors"].append("No procedures found")
+                export_summary["databases"].append(db_summary)
                 continue
 
             # Create database directory
@@ -444,69 +417,60 @@ def export_procedures_to_files(output_dir: str, databases: list[str] | None = No
             # Group procedures by schema
             schemas = {}
             for proc in procedures:
-                schema_name = proc['schema_name'] or 'dbo'
+                schema_name = proc["schema_name"] or "dbo"
                 if schema_name not in schemas:
                     schemas[schema_name] = []
                 schemas[schema_name].append(proc)
 
             for schema_name, procs in schemas.items():
-                schema_summary = {
-                    'schema': schema_name,
-                    'procedures': []
-                }
+                schema_summary = {"schema": schema_name, "procedures": []}
 
                 # Create schema directory
                 schema_dir = db_dir / sanitize_filename(schema_name)
                 schema_dir.mkdir(parents=True, exist_ok=True)
 
                 for proc in procs:
-                    proc_name = proc['procedure_name']
-                    definition = proc['definition']
+                    proc_name = proc["procedure_name"]
+                    definition = proc["definition"]
 
                     if definition is None:
                         # Procedure is encrypted
                         file_content = f"""-- Database: {db_name}
 -- Schema: {schema_name}
 -- Procedure: {proc_name}
--- Created: {proc['create_date']}
--- Modified: {proc['modify_date']}
+-- Created: {proc["create_date"]}
+-- Modified: {proc["modify_date"]}
 -- ============================================
 -- WARNING: This procedure is encrypted and cannot be exported.
 """
-                        schema_summary['procedures'].append({
-                            'name': proc_name,
-                            'status': 'encrypted'
-                        })
+                        schema_summary["procedures"].append({"name": proc_name, "status": "encrypted"})
                     else:
                         file_content = f"""-- Database: {db_name}
 -- Schema: {schema_name}
 -- Procedure: {proc_name}
--- Created: {proc['create_date']}
--- Modified: {proc['modify_date']}
+-- Created: {proc["create_date"]}
+-- Modified: {proc["modify_date"]}
 -- ============================================
 
 {definition}
 """
-                        schema_summary['procedures'].append({
-                            'name': proc_name,
-                            'status': 'exported'
-                        })
+                        schema_summary["procedures"].append({"name": proc_name, "status": "exported"})
 
                     # Write the SQL file
                     file_path = schema_dir / f"{sanitize_filename(proc_name)}.sql"
-                    file_path.write_text(file_content, encoding='utf-8')
-                    db_summary['total_procedures'] += 1
+                    file_path.write_text(file_content, encoding="utf-8")
+                    db_summary["total_procedures"] += 1
 
-                db_summary['schemas'].append(schema_summary)
+                db_summary["schemas"].append(schema_summary)
 
         except Exception as e:
-            db_summary['errors'].append(f'Error accessing database: {str(e)}')
+            db_summary["errors"].append(f"Error accessing database: {str(e)}")
 
-        export_summary['databases'].append(db_summary)
+        export_summary["databases"].append(db_summary)
 
     # Calculate totals
-    export_summary['total_databases'] = len(export_summary['databases'])
-    export_summary['total_procedures'] = sum(db['total_procedures'] for db in export_summary['databases'])
+    export_summary["total_databases"] = len(export_summary["databases"])
+    export_summary["total_procedures"] = sum(db["total_procedures"] for db in export_summary["databases"])
 
     return format_result(export_summary)
 
@@ -535,16 +499,10 @@ def update_procedure_from_file(file_path: str) -> str:
 
     # Validate file exists
     if not file_path_obj.exists():
-        return format_result({
-            'success': False,
-            'error': f"File not found: {file_path}"
-        })
+        return format_result({"success": False, "error": f"File not found: {file_path}"})
 
-    if not file_path_obj.suffix.lower() == '.sql':
-        return format_result({
-            'success': False,
-            'error': f"File must be a .sql file: {file_path}"
-        })
+    if file_path_obj.suffix.lower() != ".sql":
+        return format_result({"success": False, "error": f"File must be a .sql file: {file_path}"})
 
     # Extract database, schema, procedure from path
     # Expected: {root}/{database}/{schema}/{procedure}.sql
@@ -553,12 +511,12 @@ def update_procedure_from_file(file_path: str) -> str:
     database_name = file_path_obj.parent.parent.name
 
     # Read file content
-    file_content = file_path_obj.read_text(encoding='utf-8')
+    file_content = file_path_obj.read_text(encoding="utf-8")
 
     # Try to extract metadata from header comments if present
-    header_db_match = re.search(r'--\s*Database:\s*(.+)', file_content)
-    header_schema_match = re.search(r'--\s*Schema:\s*(.+)', file_content)
-    header_proc_match = re.search(r'--\s*Procedure:\s*(.+)', file_content)
+    header_db_match = re.search(r"--\s*Database:\s*(.+)", file_content)
+    header_schema_match = re.search(r"--\s*Schema:\s*(.+)", file_content)
+    header_proc_match = re.search(r"--\s*Procedure:\s*(.+)", file_content)
 
     if header_db_match:
         database_name = header_db_match.group(1).strip()
@@ -568,49 +526,47 @@ def update_procedure_from_file(file_path: str) -> str:
         procedure_name = header_proc_match.group(1).strip()
 
     # Skip the header comments to get the actual SQL
-    lines = file_content.split('\n')
+    lines = file_content.split("\n")
     sql_start_index = 0
-    header_end_marker = '-- ============================================'
+    header_end_marker = "-- ============================================"
 
     for i, line in enumerate(lines):
         if line.strip() == header_end_marker:
             sql_start_index = i + 1
             break
 
-    sql_content = '\n'.join(lines[sql_start_index:]).strip()
+    sql_content = "\n".join(lines[sql_start_index:]).strip()
 
     if not sql_content:
-        return format_result({
-            'success': False,
-            'error': "SQL file is empty (no procedure definition found after header)"
-        })
+        return format_result(
+            {"success": False, "error": "SQL file is empty (no procedure definition found after header)"}
+        )
 
     # Check if file contains encrypted warning
-    if 'This procedure is encrypted' in file_content:
-        return format_result({
-            'success': False,
-            'error': "Cannot update an encrypted procedure"
-        })
+    if "This procedure is encrypted" in file_content:
+        return format_result({"success": False, "error": "Cannot update an encrypted procedure"})
 
     # Determine if we have CREATE or ALTER PROCEDURE
     # Convert CREATE to ALTER for updating
     sql_upper = sql_content.upper().strip()
 
-    if sql_upper.startswith('CREATE PROCEDURE') or sql_upper.startswith('CREATE   PROCEDURE') or sql_upper.startswith('CREATE\nPROCEDURE') or sql_upper.startswith('CREATE PROC ') or sql_upper.startswith('CREATE   PROC '):
+    if (
+        sql_upper.startswith("CREATE PROCEDURE")
+        or sql_upper.startswith("CREATE   PROCEDURE")
+        or sql_upper.startswith("CREATE\nPROCEDURE")
+        or sql_upper.startswith("CREATE PROC ")
+        or sql_upper.startswith("CREATE   PROC ")
+    ):
         # Replace CREATE with ALTER
-        sql_content = re.sub(
-            r'^CREATE(\s+)PROC(EDURE)?',
-            r'ALTER\1PROC\2',
-            sql_content,
-            count=1,
-            flags=re.IGNORECASE
+        sql_content = re.sub(r"^CREATE(\s+)PROC(EDURE)?", r"ALTER\1PROC\2", sql_content, count=1, flags=re.IGNORECASE)
+    elif not (sql_upper.startswith("ALTER PROCEDURE") or sql_upper.startswith("ALTER PROC")):
+        return format_result(
+            {
+                "success": False,
+                "error": "SQL file must contain a CREATE PROCEDURE or ALTER PROCEDURE statement",
+                "sql_preview": sql_content[:300] + ("..." if len(sql_content) > 300 else ""),
+            }
         )
-    elif not (sql_upper.startswith('ALTER PROCEDURE') or sql_upper.startswith('ALTER PROC')):
-        return format_result({
-            'success': False,
-            'error': "SQL file must contain a CREATE PROCEDURE or ALTER PROCEDURE statement",
-            'sql_preview': sql_content[:300] + ('...' if len(sql_content) > 300 else '')
-        })
 
     # Verify procedure exists in database
     verify_query = f"""
@@ -621,52 +577,53 @@ def update_procedure_from_file(file_path: str) -> str:
     """
 
     try:
-        with get_connection() as conn:
-            with conn.cursor() as cursor:
-                cursor.execute(verify_query, (procedure_name, schema_name))
-                proc_info = cursor.fetchone()
+        with get_connection() as conn, conn.cursor() as cursor:
+            cursor.execute(verify_query, (procedure_name, schema_name))
+            proc_info = cursor.fetchone()
 
         if not proc_info:
-            return format_result({
-                'success': False,
-                'error': f"Procedure not found: [{database_name}].[{schema_name}].[{procedure_name}]",
-                'suggestion': "Check that the database, schema, and procedure names are correct"
-            })
+            return format_result(
+                {
+                    "success": False,
+                    "error": f"Procedure not found: [{database_name}].[{schema_name}].[{procedure_name}]",
+                    "suggestion": "Check that the database, schema, and procedure names are correct",
+                }
+            )
 
     except Exception as e:
-        return format_result({
-            'success': False,
-            'error': f"Error verifying procedure: {str(e)}"
-        })
+        return format_result({"success": False, "error": f"Error verifying procedure: {str(e)}"})
 
     # Execute the ALTER PROCEDURE statement
     try:
-        with get_connection() as conn:
-            with conn.cursor() as cursor:
-                # Switch to the target database
-                cursor.execute(f"USE [{database_name}]")
-                # Execute the ALTER statement
-                cursor.execute(sql_content)
-                conn.commit()
+        with get_connection() as conn, conn.cursor() as cursor:
+            # Switch to the target database
+            cursor.execute(f"USE [{database_name}]")
+            # Execute the ALTER statement
+            cursor.execute(sql_content)
+            conn.commit()
 
-        return format_result({
-            'success': True,
-            'message': f"Successfully updated procedure",
-            'database': database_name,
-            'schema': schema_name,
-            'procedure': procedure_name,
-            'sql_preview': sql_content[:200] + ('...' if len(sql_content) > 200 else '')
-        })
+        return format_result(
+            {
+                "success": True,
+                "message": "Successfully updated procedure",
+                "database": database_name,
+                "schema": schema_name,
+                "procedure": procedure_name,
+                "sql_preview": sql_content[:200] + ("..." if len(sql_content) > 200 else ""),
+            }
+        )
 
     except Exception as e:
-        return format_result({
-            'success': False,
-            'error': f"Failed to update procedure: {str(e)}",
-            'database': database_name,
-            'schema': schema_name,
-            'procedure': procedure_name,
-            'sql_preview': sql_content[:300] + ('...' if len(sql_content) > 300 else '')
-        })
+        return format_result(
+            {
+                "success": False,
+                "error": f"Failed to update procedure: {str(e)}",
+                "database": database_name,
+                "schema": schema_name,
+                "procedure": procedure_name,
+                "sql_preview": sql_content[:300] + ("..." if len(sql_content) > 300 else ""),
+            }
+        )
 
 
 # SQL Server Agent Job functions
@@ -692,10 +649,9 @@ def list_agent_jobs() -> str:
             AND ja.session_id = (SELECT MAX(session_id) FROM msdb.dbo.sysjobactivity)
         ORDER BY j.name
     """
-    with get_connection() as conn:
-        with conn.cursor() as cursor:
-            cursor.execute(query)
-            return format_result(cursor.fetchall())
+    with get_connection() as conn, conn.cursor() as cursor:
+        cursor.execute(query)
+        return format_result(cursor.fetchall())
 
 
 def get_job_steps(job_name: str) -> str:
@@ -728,10 +684,9 @@ def get_job_steps(job_name: str) -> str:
         WHERE j.name = '{job_name}'
         ORDER BY js.step_id
     """
-    with get_connection() as conn:
-        with conn.cursor() as cursor:
-            cursor.execute(query)
-            return format_result(cursor.fetchall())
+    with get_connection() as conn, conn.cursor() as cursor:
+        cursor.execute(query)
+        return format_result(cursor.fetchall())
 
 
 def get_job_details(job_name: str) -> str:
@@ -791,10 +746,9 @@ def get_job_details(job_name: str) -> str:
         LEFT JOIN msdb.dbo.syscategories c ON j.category_id = c.category_id
         WHERE j.name = '{job_name}'
     """
-    with get_connection() as conn:
-        with conn.cursor() as cursor:
-            cursor.execute(query)
-            return format_result(cursor.fetchall())
+    with get_connection() as conn, conn.cursor() as cursor:
+        cursor.execute(query)
+        return format_result(cursor.fetchall())
 
 
 def get_job_schedules(job_name: str) -> str:
@@ -832,10 +786,9 @@ def get_job_schedules(job_name: str) -> str:
         WHERE j.name = '{job_name}'
         ORDER BY s.name
     """
-    with get_connection() as conn:
-        with conn.cursor() as cursor:
-            cursor.execute(query)
-            return format_result(cursor.fetchall())
+    with get_connection() as conn, conn.cursor() as cursor:
+        cursor.execute(query)
+        return format_result(cursor.fetchall())
 
 
 def get_job_history(job_name: str, limit: int = 50) -> str:
@@ -863,10 +816,9 @@ def get_job_history(job_name: str, limit: int = 50) -> str:
         WHERE j.name = '{job_name}'
         ORDER BY jh.run_date DESC, jh.run_time DESC, jh.step_id
     """
-    with get_connection() as conn:
-        with conn.cursor() as cursor:
-            cursor.execute(query)
-            return format_result(cursor.fetchall())
+    with get_connection() as conn, conn.cursor() as cursor:
+        cursor.execute(query)
+        return format_result(cursor.fetchall())
 
 
 def extract_procedure_calls(sql_command: str) -> list[dict]:
@@ -885,41 +837,29 @@ def extract_procedure_calls(sql_command: str) -> list[dict]:
     # EXECUTE [database].[schema].[procedure_name]
     # exec @return = procedure_name
     # Captures the full procedure reference (including dots)
-    pattern = r'''(?i)
+    pattern = r"""(?i)
         (?:exec|execute)\s+
         (?:@\w+\s*=\s*)?                           # Optional return variable
         ([\[\]\w]+(?:\.[\[\]\w]+)*)                # Capture full proc reference (db.schema.proc or schema.proc or proc)
         (?=\s|$|;|\(|--)                           # Lookahead for end of procedure name
-    '''
+    """
 
     matches = re.findall(pattern, sql_command, re.VERBOSE)
 
     for match in matches:
         # Remove brackets and split by dot
-        full_name = match.replace('[', '').replace(']', '')
-        parts = full_name.split('.')
+        full_name = match.replace("[", "").replace("]", "")
+        parts = full_name.split(".")
 
         if len(parts) == 3:
             # database.schema.procedure
-            procedures.append({
-                'database': parts[0],
-                'schema': parts[1],
-                'procedure': parts[2]
-            })
+            procedures.append({"database": parts[0], "schema": parts[1], "procedure": parts[2]})
         elif len(parts) == 2:
             # schema.procedure
-            procedures.append({
-                'database': None,
-                'schema': parts[0],
-                'procedure': parts[1]
-            })
+            procedures.append({"database": None, "schema": parts[0], "procedure": parts[1]})
         elif len(parts) == 1:
             # Just procedure name
-            procedures.append({
-                'database': None,
-                'schema': None,
-                'procedure': parts[0]
-            })
+            procedures.append({"database": None, "schema": None, "procedure": parts[0]})
 
     return procedures
 
@@ -935,7 +875,7 @@ def get_procedure_definition(database: str, schema: str, procedure: str) -> str 
     Returns:
         The procedure definition or None if not found
     """
-    schema = schema or 'dbo'
+    schema = schema or "dbo"
 
     # Build the query based on whether we have a database name
     # Use cross-database query with sys.sql_modules
@@ -963,13 +903,12 @@ def get_procedure_definition(database: str, schema: str, procedure: str) -> str 
         """
 
     try:
-        with get_connection() as conn:
-            with conn.cursor() as cursor:
-                cursor.execute(query)
-                result = cursor.fetchone()
-                if result and result.get('definition'):
-                    return result['definition']
-    except Exception as e:
+        with get_connection() as conn, conn.cursor() as cursor:
+            cursor.execute(query)
+            result = cursor.fetchone()
+            if result and result.get("definition"):
+                return result["definition"]
+    except Exception:
         # Log error for debugging but don't fail
         pass
 
@@ -990,9 +929,9 @@ def get_procedure_definitions_for_command(sql_command: str, default_database: st
     seen = set()  # Avoid duplicates
 
     for proc in procedures:
-        db = proc['database'] or default_database
-        schema = proc['schema']
-        name = proc['procedure']
+        db = proc["database"] or default_database
+        schema = proc["schema"]
+        name = proc["procedure"]
 
         # Create a unique key
         key = f"{db or ''}.{schema or 'dbo'}.{name}"
@@ -1106,19 +1045,18 @@ def export_enabled_jobs_to_files(output_dir: str) -> str:
         ORDER BY j.name, s.name
     """
 
-    with get_connection() as conn:
-        with conn.cursor() as cursor:
-            # Get steps
-            cursor.execute(steps_query)
-            steps_rows = cursor.fetchall()
+    with get_connection() as conn, conn.cursor() as cursor:
+        # Get steps
+        cursor.execute(steps_query)
+        steps_rows = cursor.fetchall()
 
-            # Get job info
-            cursor.execute(jobs_info_query)
-            jobs_info_rows = cursor.fetchall()
+        # Get job info
+        cursor.execute(jobs_info_query)
+        jobs_info_rows = cursor.fetchall()
 
-            # Get schedules
-            cursor.execute(schedules_query)
-            schedules_rows = cursor.fetchall()
+        # Get schedules
+        cursor.execute(schedules_query)
+        schedules_rows = cursor.fetchall()
 
     if not steps_rows:
         return "No enabled jobs found in the database."
@@ -1126,48 +1064,48 @@ def export_enabled_jobs_to_files(output_dir: str) -> str:
     # Build jobs info dictionary
     jobs_info = {}
     for row in jobs_info_rows:
-        job_name = row['job_name']
+        job_name = row["job_name"]
         jobs_info[job_name] = {
-            'job_id': str(row['job_id']),
-            'job_name': job_name,
-            'enabled': bool(row['enabled']),
-            'description': row['description'] or '',
-            'start_step_id': row['start_step_id'],
-            'date_created': str(row['date_created']) if row['date_created'] else None,
-            'date_modified': str(row['date_modified']) if row['date_modified'] else None,
-            'category': row['category'] or '',
-            'owner': row['owner'] or '',
-            'notify_level_eventlog': row['notify_level_eventlog'],
-            'notify_level_email': row['notify_level_email'],
-            'notify_level_page': row['notify_level_page'],
-            'delete_level': row['delete_level'],
-            'schedules': []
+            "job_id": str(row["job_id"]),
+            "job_name": job_name,
+            "enabled": bool(row["enabled"]),
+            "description": row["description"] or "",
+            "start_step_id": row["start_step_id"],
+            "date_created": str(row["date_created"]) if row["date_created"] else None,
+            "date_modified": str(row["date_modified"]) if row["date_modified"] else None,
+            "category": row["category"] or "",
+            "owner": row["owner"] or "",
+            "notify_level_eventlog": row["notify_level_eventlog"],
+            "notify_level_email": row["notify_level_email"],
+            "notify_level_page": row["notify_level_page"],
+            "delete_level": row["delete_level"],
+            "schedules": [],
         }
 
     # Add schedules to jobs
     for row in schedules_rows:
-        job_name = row['job_name']
+        job_name = row["job_name"]
         if job_name in jobs_info:
             schedule = {
-                'schedule_id': row['schedule_id'],
-                'schedule_name': row['schedule_name'] or '',
-                'enabled': bool(row['schedule_enabled']),
-                'frequency_type': row['frequency_type'] or '',
-                'freq_type_code': row['freq_type_code'],
-                'freq_interval': row['freq_interval'],
-                'subday_type': row['subday_type'] or '',
-                'freq_subday_type_code': row['freq_subday_type_code'],
-                'freq_subday_interval': row['freq_subday_interval'],
-                'freq_relative_interval': row['freq_relative_interval'],
-                'freq_recurrence_factor': row['freq_recurrence_factor'],
-                'active_start_date': row['active_start_date'],
-                'active_end_date': row['active_end_date'],
-                'active_start_time': row['active_start_time'],
-                'active_end_time': row['active_end_time'],
-                'schedule_created': str(row['schedule_created']) if row['schedule_created'] else None,
-                'schedule_modified': str(row['schedule_modified']) if row['schedule_modified'] else None
+                "schedule_id": row["schedule_id"],
+                "schedule_name": row["schedule_name"] or "",
+                "enabled": bool(row["schedule_enabled"]),
+                "frequency_type": row["frequency_type"] or "",
+                "freq_type_code": row["freq_type_code"],
+                "freq_interval": row["freq_interval"],
+                "subday_type": row["subday_type"] or "",
+                "freq_subday_type_code": row["freq_subday_type_code"],
+                "freq_subday_interval": row["freq_subday_interval"],
+                "freq_relative_interval": row["freq_relative_interval"],
+                "freq_recurrence_factor": row["freq_recurrence_factor"],
+                "active_start_date": row["active_start_date"],
+                "active_end_date": row["active_end_date"],
+                "active_start_time": row["active_start_time"],
+                "active_end_time": row["active_end_time"],
+                "schedule_created": str(row["schedule_created"]) if row["schedule_created"] else None,
+                "schedule_modified": str(row["schedule_modified"]) if row["schedule_modified"] else None,
             }
-            jobs_info[job_name]['schedules'].append(schedule)
+            jobs_info[job_name]["schedules"].append(schedule)
 
     # Create the output directory
     output_path = Path(output_dir)
@@ -1176,11 +1114,11 @@ def export_enabled_jobs_to_files(output_dir: str) -> str:
     # Helper function to sanitize filenames
     def sanitize_filename(name: str) -> str:
         # Replace invalid characters with underscores
-        sanitized = re.sub(r'[<>:"/\\|?*]', '_', name)
+        sanitized = re.sub(r'[<>:"/\\|?*]', "_", name)
         # Replace multiple spaces/underscores with single underscore
-        sanitized = re.sub(r'[\s_]+', '_', sanitized)
+        sanitized = re.sub(r"[\s_]+", "_", sanitized)
         # Remove leading/trailing underscores and spaces
-        sanitized = sanitized.strip('_ ')
+        sanitized = sanitized.strip("_ ")
         return sanitized
 
     jobs_created = []
@@ -1188,7 +1126,7 @@ def export_enabled_jobs_to_files(output_dir: str) -> str:
     job_dir = None
 
     for row in steps_rows:
-        job_name = row['job_name']
+        job_name = row["job_name"]
 
         # Create new job directory if we're on a new job
         if current_job != job_name:
@@ -1196,24 +1134,20 @@ def export_enabled_jobs_to_files(output_dir: str) -> str:
             sanitized_job_name = sanitize_filename(job_name)
             job_dir = output_path / sanitized_job_name
             job_dir.mkdir(parents=True, exist_ok=True)
-            jobs_created.append({
-                'job_name': job_name,
-                'directory': str(job_dir),
-                'steps': []
-            })
+            jobs_created.append({"job_name": job_name, "directory": str(job_dir), "steps": []})
 
             # Create job_info.json file
             if job_name in jobs_info:
-                job_info_file = job_dir / 'job_info.json'
+                job_info_file = job_dir / "job_info.json"
                 job_info_content = json.dumps(jobs_info[job_name], indent=2, default=str)
-                job_info_file.write_text(job_info_content, encoding='utf-8')
+                job_info_file.write_text(job_info_content, encoding="utf-8")
 
         # Create the step file
-        step_id = row['step_id']
-        step_name = row['step_name']
-        command = row['command'] or ''
-        database_name = row['database_name'] or ''
-        subsystem = row['subsystem'] or ''
+        step_id = row["step_id"]
+        step_name = row["step_name"]
+        command = row["command"] or ""
+        database_name = row["database_name"] or ""
+        subsystem = row["subsystem"] or ""
 
         # Format step_id with leading zero (e.g., 01, 02, ..., 10, 11)
         step_id_str = f"{step_id:02d}"
@@ -1222,7 +1156,7 @@ def export_enabled_jobs_to_files(output_dir: str) -> str:
 
         # Get stored procedure definitions if the command contains EXEC statements
         procedure_definitions = ""
-        if subsystem == 'TSQL' and command:
+        if subsystem == "TSQL" and command:
             procedure_definitions = get_procedure_definitions_for_command(command, database_name)
 
         # Create the SQL file content with metadata header
@@ -1237,20 +1171,16 @@ def export_enabled_jobs_to_files(output_dir: str) -> str:
 {procedure_definitions}"""
 
         file_path = job_dir / filename
-        file_path.write_text(file_content, encoding='utf-8')
+        file_path.write_text(file_content, encoding="utf-8")
 
-        jobs_created[-1]['steps'].append({
-            'step_id': step_id,
-            'step_name': step_name,
-            'filename': filename
-        })
+        jobs_created[-1]["steps"].append({"step_id": step_id, "step_name": step_name, "filename": filename})
 
     # Create a summary
     summary = {
-        'output_directory': str(output_path),
-        'total_jobs': len(jobs_created),
-        'total_steps': sum(len(job['steps']) for job in jobs_created),
-        'jobs': jobs_created
+        "output_directory": str(output_path),
+        "total_jobs": len(jobs_created),
+        "total_steps": sum(len(job["steps"]) for job in jobs_created),
+        "jobs": jobs_created,
     }
 
     return format_result(summary)
@@ -1275,33 +1205,29 @@ def update_job_step_from_file(file_path: str) -> str:
 
     # Validate file exists
     if not file_path_obj.exists():
-        return format_result({
-            'success': False,
-            'error': f"File not found: {file_path}"
-        })
+        return format_result({"success": False, "error": f"File not found: {file_path}"})
 
-    if not file_path_obj.suffix.lower() == '.sql':
-        return format_result({
-            'success': False,
-            'error': f"File must be a .sql file: {file_path}"
-        })
+    if file_path_obj.suffix.lower() != ".sql":
+        return format_result({"success": False, "error": f"File must be a .sql file: {file_path}"})
 
     # Extract job name from parent directory
     job_dir_name = file_path_obj.parent.name
 
     # Extract step_id from filename (e.g., "02_update_spos_APJ.sql" -> 2)
     filename = file_path_obj.stem  # "02_update_spos_APJ"
-    match = re.match(r'^(\d+)_', filename)
+    match = re.match(r"^(\d+)_", filename)
     if not match:
-        return format_result({
-            'success': False,
-            'error': f"Invalid filename format. Expected format: {{step_id}}_{{step_name}}.sql (e.g., 02_update_spos.sql)"
-        })
+        return format_result(
+            {
+                "success": False,
+                "error": "Invalid filename format. Expected format: {step_id}_{step_name}.sql (e.g., 02_update_spos.sql)",
+            }
+        )
 
     step_id = int(match.group(1))
 
     # Read the SQL file content
-    file_content = file_path_obj.read_text(encoding='utf-8')
+    file_content = file_path_obj.read_text(encoding="utf-8")
 
     # Extract the actual SQL command (skip the metadata header)
     # The header format is:
@@ -1314,9 +1240,9 @@ def update_job_step_from_file(file_path: str) -> str:
     #
     # {actual SQL command}
 
-    lines = file_content.split('\n')
+    lines = file_content.split("\n")
     sql_start_index = 0
-    header_end_marker = '-- ============================================'
+    header_end_marker = "-- ============================================"
 
     for i, line in enumerate(lines):
         if line.strip() == header_end_marker:
@@ -1324,32 +1250,29 @@ def update_job_step_from_file(file_path: str) -> str:
             break
 
     # Get the SQL command (everything after the header, trimmed)
-    sql_command = '\n'.join(lines[sql_start_index:]).strip()
+    sql_command = "\n".join(lines[sql_start_index:]).strip()
 
     if not sql_command:
-        return format_result({
-            'success': False,
-            'error': "SQL file is empty (no command found after header)"
-        })
+        return format_result({"success": False, "error": "SQL file is empty (no command found after header)"})
 
     # Find the actual job name in the database (handle sanitized directory names)
     # First, try to find job by looking at job_info.json in the same directory
-    job_info_file = file_path_obj.parent / 'job_info.json'
+    job_info_file = file_path_obj.parent / "job_info.json"
     actual_job_name = None
 
     if job_info_file.exists():
         try:
-            job_info = json.loads(job_info_file.read_text(encoding='utf-8'))
-            actual_job_name = job_info.get('job_name')
+            job_info = json.loads(job_info_file.read_text(encoding="utf-8"))
+            actual_job_name = job_info.get("job_name")
         except (json.JSONDecodeError, KeyError):
             pass
 
     if not actual_job_name:
         # Fall back to using directory name (may not match if job name was sanitized)
-        actual_job_name = job_dir_name.replace('_', ' ')  # Try basic unsanitization
+        actual_job_name = job_dir_name.replace("_", " ")  # Try basic unsanitization
 
     # Verify the job and step exist in the database
-    verify_query = f"""
+    verify_query = """
         SELECT
             j.job_id,
             j.name as job_name,
@@ -1362,31 +1285,28 @@ def update_job_step_from_file(file_path: str) -> str:
         WHERE j.name = %s AND js.step_id = %s
     """
 
-    with get_connection() as conn:
-        with conn.cursor() as cursor:
-            cursor.execute(verify_query, (actual_job_name, step_id))
-            step_info = cursor.fetchone()
+    with get_connection() as conn, conn.cursor() as cursor:
+        cursor.execute(verify_query, (actual_job_name, step_id))
+        step_info = cursor.fetchone()
 
     if not step_info:
-        return format_result({
-            'success': False,
-            'error': f"Job step not found: job_name='{actual_job_name}', step_id={step_id}"
-        })
+        return format_result(
+            {"success": False, "error": f"Job step not found: job_name='{actual_job_name}', step_id={step_id}"}
+        )
 
     # Validate SQL syntax by attempting to parse it (basic check)
     validation_result = validate_sql_syntax(sql_command)
-    if not validation_result['valid']:
-        return format_result({
-            'success': False,
-            'error': f"SQL validation failed: {validation_result['error']}",
-            'sql_preview': sql_command[:500] + ('...' if len(sql_command) > 500 else '')
-        })
+    if not validation_result["valid"]:
+        return format_result(
+            {
+                "success": False,
+                "error": f"SQL validation failed: {validation_result['error']}",
+                "sql_preview": sql_command[:500] + ("..." if len(sql_command) > 500 else ""),
+            }
+        )
 
     # Update the job step using sp_update_jobstep
-    # Escape single quotes in the SQL command for the stored procedure
-    escaped_command = sql_command.replace("'", "''")
-
-    update_query = f"""
+    update_query = """
         EXEC msdb.dbo.sp_update_jobstep
             @job_name = %s,
             @step_id = %s,
@@ -1394,27 +1314,30 @@ def update_job_step_from_file(file_path: str) -> str:
     """
 
     try:
-        with get_connection() as conn:
-            with conn.cursor() as cursor:
-                cursor.execute(update_query, (actual_job_name, step_id, sql_command))
-                conn.commit()
+        with get_connection() as conn, conn.cursor() as cursor:
+            cursor.execute(update_query, (actual_job_name, step_id, sql_command))
+            conn.commit()
 
-        return format_result({
-            'success': True,
-            'message': f"Successfully updated job step",
-            'job_name': actual_job_name,
-            'step_id': step_id,
-            'step_name': step_info['step_name'],
-            'sql_preview': sql_command[:200] + ('...' if len(sql_command) > 200 else '')
-        })
+        return format_result(
+            {
+                "success": True,
+                "message": "Successfully updated job step",
+                "job_name": actual_job_name,
+                "step_id": step_id,
+                "step_name": step_info["step_name"],
+                "sql_preview": sql_command[:200] + ("..." if len(sql_command) > 200 else ""),
+            }
+        )
 
     except Exception as e:
-        return format_result({
-            'success': False,
-            'error': f"Failed to update job step: {str(e)}",
-            'job_name': actual_job_name,
-            'step_id': step_id
-        })
+        return format_result(
+            {
+                "success": False,
+                "error": f"Failed to update job step: {str(e)}",
+                "job_name": actual_job_name,
+                "step_id": step_id,
+            }
+        )
 
 
 def validate_sql_syntax(sql: str) -> dict:
@@ -1426,48 +1349,56 @@ def validate_sql_syntax(sql: str) -> dict:
     sql_stripped = sql.strip()
 
     if not sql_stripped:
-        return {'valid': False, 'error': 'SQL command is empty'}
+        return {"valid": False, "error": "SQL command is empty"}
 
     # Check for unbalanced quotes (basic check)
     single_quotes = sql_stripped.count("'") - sql_stripped.count("\\'") - sql_stripped.count("''") * 2
     if single_quotes % 2 != 0:
-        return {'valid': False, 'error': 'Unbalanced single quotes detected'}
+        return {"valid": False, "error": "Unbalanced single quotes detected"}
 
     # Try to validate using SET PARSEONLY (parses without executing)
     try:
-        with get_connection() as conn:
-            with conn.cursor() as cursor:
-                # SET PARSEONLY ON makes SQL Server only parse the query without executing
-                cursor.execute("SET PARSEONLY ON")
-                try:
-                    cursor.execute(sql)
-                except Exception as parse_error:
-                    return {'valid': False, 'error': f'SQL syntax error: {str(parse_error)}'}
-                finally:
-                    cursor.execute("SET PARSEONLY OFF")
+        with get_connection() as conn, conn.cursor() as cursor:
+            # SET PARSEONLY ON makes SQL Server only parse the query without executing
+            cursor.execute("SET PARSEONLY ON")
+            try:
+                cursor.execute(sql)
+            except Exception as parse_error:
+                return {"valid": False, "error": f"SQL syntax error: {str(parse_error)}"}
+            finally:
+                cursor.execute("SET PARSEONLY OFF")
 
-        return {'valid': True, 'error': None}
+        return {"valid": True, "error": None}
 
     except Exception as e:
         # If we can't validate, assume it's valid and let the update handle errors
-        return {'valid': True, 'error': None, 'warning': f'Could not validate: {str(e)}'}
+        return {"valid": True, "error": None, "warning": f"Could not validate: {str(e)}"}
 
 
-def get_existing_step_ids_from_folder(job_dir: 'Path') -> list[int]:
-    """Scan job folder for existing SQL files and extract their step_ids."""
+def get_existing_step_ids_from_folder(job_dir) -> list[int]:
+    """Scan job folder for existing SQL files and extract their step_ids.
+
+    Args:
+        job_dir: Path object pointing to the job directory
+    """
     import re
 
     step_ids = []
-    for sql_file in job_dir.glob('*.sql'):
-        match = re.match(r'^(\d+)_', sql_file.stem)
+    for sql_file in job_dir.glob("*.sql"):
+        match = re.match(r"^(\d+)_", sql_file.stem)
         if match:
             step_ids.append(int(match.group(1)))
 
     return sorted(step_ids)
 
 
-def get_next_available_step_id(job_dir: 'Path', job_name: str = None) -> int:
-    """Determine the next available step_id by checking both folder and database."""
+def get_next_available_step_id(job_dir, job_name: str = None) -> int:
+    """Determine the next available step_id by checking both folder and database.
+
+    Args:
+        job_dir: Path object pointing to the job directory
+        job_name: Optional job name to check database for existing steps
+    """
 
     # Get step_ids from folder
     folder_step_ids = get_existing_step_ids_from_folder(job_dir)
@@ -1483,10 +1414,9 @@ def get_next_available_step_id(job_dir: 'Path', job_name: str = None) -> int:
                 WHERE j.name = %s
                 ORDER BY step_id
             """
-            with get_connection() as conn:
-                with conn.cursor() as cursor:
-                    cursor.execute(query, (job_name,))
-                    db_step_ids = [row['step_id'] for row in cursor.fetchall()]
+            with get_connection() as conn, conn.cursor() as cursor:
+                cursor.execute(query, (job_name,))
+                db_step_ids = [row["step_id"] for row in cursor.fetchall()]
         except Exception:
             pass
 
@@ -1524,72 +1454,72 @@ def create_job_step_from_file(file_path: str, database_name: str = None, auto_re
 
     # Validate file exists
     if not file_path_obj.exists():
-        return format_result({
-            'success': False,
-            'error': f"File not found: {file_path}"
-        })
+        return format_result({"success": False, "error": f"File not found: {file_path}"})
 
     job_dir = file_path_obj.parent
 
     # Find the actual job name from job_info.json first (needed for step_id calculation)
-    job_info_file = job_dir / 'job_info.json'
+    job_info_file = job_dir / "job_info.json"
     actual_job_name = None
 
     if job_info_file.exists():
         try:
-            job_info = json.loads(job_info_file.read_text(encoding='utf-8'))
-            actual_job_name = job_info.get('job_name')
+            job_info = json.loads(job_info_file.read_text(encoding="utf-8"))
+            actual_job_name = job_info.get("job_name")
         except (json.JSONDecodeError, KeyError):
             pass
 
     if not actual_job_name:
-        return format_result({
-            'success': False,
-            'error': f"Could not find job_info.json in {job_dir}. Cannot determine the actual job name.",
-            'suggestion': {
-                'action': 'create_job_info',
-                'message': "Please ensure job_info.json exists in the job directory with the 'job_name' field"
+        return format_result(
+            {
+                "success": False,
+                "error": f"Could not find job_info.json in {job_dir}. Cannot determine the actual job name.",
+                "suggestion": {
+                    "action": "create_job_info",
+                    "message": "Please ensure job_info.json exists in the job directory with the 'job_name' field",
+                },
             }
-        })
+        )
 
     # Check file extension - if not .sql, rename it
-    original_file_path = file_path_obj
-    if not file_path_obj.suffix.lower() == '.sql':
+    if file_path_obj.suffix.lower() != ".sql":
         if auto_rename:
-            new_name = file_path_obj.stem + '.sql'
+            new_name = file_path_obj.stem + ".sql"
             new_path = job_dir / new_name
             shutil.move(str(file_path_obj), str(new_path))
             file_path_obj = new_path
         else:
-            return format_result({
-                'success': False,
-                'error': f"File must have .sql extension",
-                'suggestion': {
-                    'action': 'rename_file',
-                    'current_name': file_path_obj.name,
-                    'suggested_name': file_path_obj.stem + '.sql'
+            return format_result(
+                {
+                    "success": False,
+                    "error": "File must have .sql extension",
+                    "suggestion": {
+                        "action": "rename_file",
+                        "current_name": file_path_obj.name,
+                        "suggested_name": file_path_obj.stem + ".sql",
+                    },
                 }
-            })
+            )
 
     # Extract and validate filename format
     filename = file_path_obj.stem  # e.g., "03_new_step"
-    match = re.match(r'^(\d+)_(.+)$', filename)
+    match = re.match(r"^(\d+)_(.+)$", filename)
 
     if not match:
         # Filename doesn't match format - need to rename
         # Extract step name from filename
         # Remove any leading numbers and clean up
-        step_name = re.sub(r'^\d+[\s_-]*', '', filename).strip()
+        step_name = re.sub(r"^\d+[\s_-]*", "", filename).strip()
         if not step_name:
             step_name = filename
 
         # Sanitize step name for filename
-        step_name_sanitized = re.sub(r'[<>:"/\\|?*]+', '_', step_name)
-        step_name_sanitized = re.sub(r'[\s]+', '_', step_name_sanitized)
-        step_name_sanitized = step_name_sanitized.strip('_')
+        step_name_sanitized = re.sub(r'[<>:"/\\|?*]+', "_", step_name)
+        step_name_sanitized = re.sub(r"[\s]+", "_", step_name_sanitized)
+        step_name_sanitized = step_name_sanitized.strip("_")
 
         if not step_name_sanitized:
-            step_name_sanitized = 'new_step'
+            step_name_sanitized = "new_step"
 
         # Get existing step_ids from folder
         existing_step_ids = get_existing_step_ids_from_folder(job_dir)
@@ -1616,39 +1546,37 @@ def create_job_step_from_file(file_path: str, database_name: str = None, auto_re
             filename = file_path_obj.stem
 
             # Re-match after rename
-            match = re.match(r'^(\d+)_(.+)$', filename)
+            match = re.match(r"^(\d+)_(.+)$", filename)
         else:
-            return format_result({
-                'success': False,
-                'error': f"Invalid filename format. Expected: {{step_id}}_{{step_name}}.sql",
-                'current_file': str(file_path_obj),
-                'existing_steps_in_folder': existing_step_ids,
-                'suggestion': {
-                    'action': 'rename_file',
-                    'current_name': file_path_obj.name,
-                    'suggested_name': new_filename,
-                    'suggested_step_id': next_step_id,
-                    'detected_step_name': step_name_sanitized,
-                    'message': f"Rename to: {new_filename}"
+            return format_result(
+                {
+                    "success": False,
+                    "error": "Invalid filename format. Expected: {step_id}_{step_name}.sql",
+                    "current_file": str(file_path_obj),
+                    "existing_steps_in_folder": existing_step_ids,
+                    "suggestion": {
+                        "action": "rename_file",
+                        "current_name": file_path_obj.name,
+                        "suggested_name": new_filename,
+                        "suggested_step_id": next_step_id,
+                        "detected_step_name": step_name_sanitized,
+                        "message": f"Rename to: {new_filename}",
+                    },
                 }
-            })
+            )
 
     step_id = int(match.group(1))
-    step_name_from_file = match.group(2).replace('_', ' ')  # Convert underscores back to spaces
+    step_name_from_file = match.group(2).replace("_", " ")  # Convert underscores back to spaces
 
     # Verify the job exists in the database
     verify_job_query = "SELECT job_id, name FROM msdb.dbo.sysjobs WHERE name = %s"
 
-    with get_connection() as conn:
-        with conn.cursor() as cursor:
-            cursor.execute(verify_job_query, (actual_job_name,))
-            job_info_db = cursor.fetchone()
+    with get_connection() as conn, conn.cursor() as cursor:
+        cursor.execute(verify_job_query, (actual_job_name,))
+        job_info_db = cursor.fetchone()
 
     if not job_info_db:
-        return format_result({
-            'success': False,
-            'error': f"Job not found in database: '{actual_job_name}'"
-        })
+        return format_result({"success": False, "error": f"Job not found in database: '{actual_job_name}'"})
 
     # Check if step_id already exists in database
     check_step_query = """
@@ -1658,35 +1586,33 @@ def create_job_step_from_file(file_path: str, database_name: str = None, auto_re
         WHERE j.name = %s AND js.step_id = %s
     """
 
-    with get_connection() as conn:
-        with conn.cursor() as cursor:
-            cursor.execute(check_step_query, (actual_job_name, step_id))
-            existing_step = cursor.fetchone()
+    with get_connection() as conn, conn.cursor() as cursor:
+        cursor.execute(check_step_query, (actual_job_name, step_id))
+        existing_step = cursor.fetchone()
 
     if existing_step:
         # Step already exists - suggest using update or different step_id
         next_available = get_next_available_step_id(job_dir, actual_job_name)
-        return format_result({
-            'success': False,
-            'error': f"Step ID {step_id} already exists in job '{actual_job_name}'",
-            'existing_step': {
-                'step_id': existing_step['step_id'],
-                'step_name': existing_step['step_name']
-            },
-            'suggestion': {
-                'action': 'use_different_step_id_or_update',
-                'next_available_step_id': next_available,
-                'message': f"Use step_id {next_available} instead, or use 'update_job_step_from_file' to modify the existing step"
+        return format_result(
+            {
+                "success": False,
+                "error": f"Step ID {step_id} already exists in job '{actual_job_name}'",
+                "existing_step": {"step_id": existing_step["step_id"], "step_name": existing_step["step_name"]},
+                "suggestion": {
+                    "action": "use_different_step_id_or_update",
+                    "next_available_step_id": next_available,
+                    "message": f"Use step_id {next_available} instead, or use 'update_job_step_from_file' to modify the existing step",
+                },
             }
-        })
+        )
 
     # Read the SQL file content
-    file_content = file_path_obj.read_text(encoding='utf-8')
+    file_content = file_path_obj.read_text(encoding="utf-8")
 
     # Check if file has metadata header
-    lines = file_content.split('\n')
+    lines = file_content.split("\n")
     sql_start_index = 0
-    header_end_marker = '-- ============================================'
+    header_end_marker = "-- ============================================"
 
     for i, line in enumerate(lines):
         if line.strip() == header_end_marker:
@@ -1694,38 +1620,35 @@ def create_job_step_from_file(file_path: str, database_name: str = None, auto_re
             break
 
     # Get the SQL command
-    if sql_start_index > 0:
-        sql_command = '\n'.join(lines[sql_start_index:]).strip()
-    else:
-        # No header found, use entire content (skip leading comments)
-        sql_command = file_content.strip()
+    sql_command = "\n".join(lines[sql_start_index:]).strip() if sql_start_index > 0 else file_content.strip()
 
     if not sql_command:
-        return format_result({
-            'success': False,
-            'error': "SQL file is empty or contains no valid SQL command",
-            'suggestion': {
-                'action': 'add_sql_content',
-                'message': "Please add SQL commands to the file"
+        return format_result(
+            {
+                "success": False,
+                "error": "SQL file is empty or contains no valid SQL command",
+                "suggestion": {"action": "add_sql_content", "message": "Please add SQL commands to the file"},
             }
-        })
+        )
 
     # Validate SQL syntax
     validation_result = validate_sql_syntax(sql_command)
-    if not validation_result['valid']:
-        return format_result({
-            'success': False,
-            'error': f"SQL validation failed: {validation_result['error']}",
-            'sql_preview': sql_command[:500] + ('...' if len(sql_command) > 500 else ''),
-            'suggestion': {
-                'action': 'fix_sql_syntax',
-                'message': "Please fix the SQL syntax errors in the file",
-                'error_details': validation_result['error']
+    if not validation_result["valid"]:
+        return format_result(
+            {
+                "success": False,
+                "error": f"SQL validation failed: {validation_result['error']}",
+                "sql_preview": sql_command[:500] + ("..." if len(sql_command) > 500 else ""),
+                "suggestion": {
+                    "action": "fix_sql_syntax",
+                    "message": "Please fix the SQL syntax errors in the file",
+                    "error_details": validation_result["error"],
+                },
             }
-        })
+        )
 
     # Determine database name
-    db_name = database_name or 'master'
+    db_name = database_name or "master"
 
     # Get the current max step_id to determine on_success_action
     max_step_query = """
@@ -1735,18 +1658,15 @@ def create_job_step_from_file(file_path: str, database_name: str = None, auto_re
         WHERE j.name = %s
     """
 
-    with get_connection() as conn:
-        with conn.cursor() as cursor:
-            cursor.execute(max_step_query, (actual_job_name,))
-            max_step_result = cursor.fetchone()
-
-    current_max_step = max_step_result['max_step_id'] if max_step_result and max_step_result['max_step_id'] else 0
+    with get_connection() as conn, conn.cursor() as cursor:
+        cursor.execute(max_step_query, (actual_job_name,))
+        max_step_result = cursor.fetchone()  # noqa: F841 - kept for future use
 
     # Determine on_success_action
     # 1 = Quit with success, 3 = Go to next step
     # If this is the last step, quit with success; otherwise, go to next step
     on_success_action = 1  # Default: Quit with success (for last step)
-    on_fail_action = 2     # Quit with failure
+    on_fail_action = 2  # Quit with failure
 
     # Create the job step using sp_add_jobstep
     create_step_query = """
@@ -1764,18 +1684,20 @@ def create_job_step_from_file(file_path: str, database_name: str = None, auto_re
     """
 
     try:
-        with get_connection() as conn:
-            with conn.cursor() as cursor:
-                cursor.execute(create_step_query, (
+        with get_connection() as conn, conn.cursor() as cursor:
+            cursor.execute(
+                create_step_query,
+                (
                     actual_job_name,
                     step_id,
                     step_name_from_file,
                     sql_command,
                     db_name,
                     on_success_action,
-                    on_fail_action
-                ))
-                conn.commit()
+                    on_fail_action,
+                ),
+            )
+            conn.commit()
 
         # Update the file with proper header
         updated_content = f"""-- Job: {actual_job_name}
@@ -1787,26 +1709,30 @@ def create_job_step_from_file(file_path: str, database_name: str = None, auto_re
 
 {sql_command}
 """
-        file_path_obj.write_text(updated_content, encoding='utf-8')
+        file_path_obj.write_text(updated_content, encoding="utf-8")
 
-        return format_result({
-            'success': True,
-            'message': f"Successfully created new job step",
-            'job_name': actual_job_name,
-            'step_id': step_id,
-            'step_name': step_name_from_file,
-            'database_name': db_name,
-            'sql_preview': sql_command[:200] + ('...' if len(sql_command) > 200 else ''),
-            'note': 'File has been updated with proper metadata header'
-        })
+        return format_result(
+            {
+                "success": True,
+                "message": "Successfully created new job step",
+                "job_name": actual_job_name,
+                "step_id": step_id,
+                "step_name": step_name_from_file,
+                "database_name": db_name,
+                "sql_preview": sql_command[:200] + ("..." if len(sql_command) > 200 else ""),
+                "note": "File has been updated with proper metadata header",
+            }
+        )
 
     except Exception as e:
-        return format_result({
-            'success': False,
-            'error': f"Failed to create job step: {str(e)}",
-            'job_name': actual_job_name,
-            'step_id': step_id
-        })
+        return format_result(
+            {
+                "success": False,
+                "error": f"Failed to create job step: {str(e)}",
+                "job_name": actual_job_name,
+                "step_id": step_id,
+            }
+        )
 
 
 # Define available tools
@@ -1949,7 +1875,7 @@ TOOLS = [
                 "include_definition": {
                     "type": "boolean",
                     "description": "If true, include the full procedure definition/source code (optional, defaults to false)",
-                }
+                },
             },
         },
     ),
@@ -1966,7 +1892,7 @@ TOOLS = [
                 "database_filter": {
                     "type": "string",
                     "description": "Filter databases by name (partial match, case-insensitive). E.g., 'material' to get procedures from materialdb.",
-                }
+                },
             },
         },
     ),
@@ -2020,7 +1946,7 @@ TOOLS = [
                     "type": "array",
                     "items": {"type": "string"},
                     "description": "List of database names to export (optional, defaults to all user databases)",
-                }
+                },
             },
             "required": ["output_dir"],
         },
@@ -2153,7 +2079,7 @@ TOOLS = [
                 "auto_rename": {
                     "type": "boolean",
                     "description": "If true, automatically rename files with incorrect format (default: true)",
-                }
+                },
             },
             "required": ["file_path"],
         },
@@ -2175,89 +2101,86 @@ async def list_tools() -> list[Tool]:
 async def call_tool(name: str, arguments: dict[str, Any]) -> list[TextContent]:
     """Handle tool execution requests."""
     try:
-        match name:
-            case "query":
-                result = execute_query(arguments["sql"])
-            case "execute":
-                result = execute_statement(arguments["sql"])
-            case "list_tables":
-                result = list_tables(arguments.get("schema"))
-            case "describe_table":
-                result = describe_table(
-                    arguments["table"],
-                    arguments.get("schema", "dbo"),
-                )
-            case "list_databases":
-                result = list_databases()
-            case "get_table_sample":
-                result = get_table_sample(
-                    arguments["table"],
-                    arguments.get("schema", "dbo"),
-                    arguments.get("limit", 10),
-                )
-            case "get_table_indexes":
-                result = get_table_indexes(
-                    arguments["table"],
-                    arguments.get("schema", "dbo"),
-                )
-            case "get_foreign_keys":
-                result = get_foreign_keys(
-                    arguments["table"],
-                    arguments.get("schema", "dbo"),
-                )
-            case "list_procedures":
-                result = list_procedures(
-                    arguments.get("schema"),
-                    arguments.get("include_definition", False),
-                )
-            case "list_all_procedures":
-                result = list_all_procedures(
-                    arguments.get("include_definition", False),
-                    arguments.get("database_filter"),
-                )
-            case "get_procedure_details":
-                result = get_procedure_details(
-                    arguments["procedure"],
-                    arguments.get("schema", "dbo"),
-                )
-            case "get_procedure_parameters":
-                result = get_procedure_parameters(
-                    arguments["procedure"],
-                    arguments.get("schema", "dbo"),
-                )
-            case "export_procedures_to_files":
-                result = export_procedures_to_files(
-                    arguments["output_dir"],
-                    arguments.get("databases"),
-                )
-            case "update_procedure_from_file":
-                result = update_procedure_from_file(arguments["file_path"])
-            # SQL Server Agent Job tools
-            case "list_agent_jobs":
-                result = list_agent_jobs()
-            case "get_job_steps":
-                result = get_job_steps(arguments["job_name"])
-            case "get_job_details":
-                result = get_job_details(arguments["job_name"])
-            case "get_job_schedules":
-                result = get_job_schedules(arguments["job_name"])
-            case "get_job_history":
-                result = get_job_history(
-                    arguments["job_name"],
-                    arguments.get("limit", 50),
-                )
-            case "export_enabled_jobs_to_files":
-                result = export_enabled_jobs_to_files(arguments["output_dir"])
-            case "update_job_step_from_file":
-                result = update_job_step_from_file(arguments["file_path"])
-            case "create_job_step_from_file":
-                result = create_job_step_from_file(
-                    arguments["file_path"],
-                    arguments.get("database_name"),
-                    arguments.get("auto_rename", True)
-                )
-            case _:
-                raise ValueError(f"Unknown tool: {name}")
+        if name == "query":
+            result = execute_query(arguments["sql"])
+        elif name == "execute":
+            result = execute_statement(arguments["sql"])
+        elif name == "list_tables":
+            result = list_tables(arguments.get("schema"))
+        elif name == "describe_table":
+            result = describe_table(
+                arguments["table"],
+                arguments.get("schema", "dbo"),
+            )
+        elif name == "list_databases":
+            result = list_databases()
+        elif name == "get_table_sample":
+            result = get_table_sample(
+                arguments["table"],
+                arguments.get("schema", "dbo"),
+                arguments.get("limit", 10),
+            )
+        elif name == "get_table_indexes":
+            result = get_table_indexes(
+                arguments["table"],
+                arguments.get("schema", "dbo"),
+            )
+        elif name == "get_foreign_keys":
+            result = get_foreign_keys(
+                arguments["table"],
+                arguments.get("schema", "dbo"),
+            )
+        elif name == "list_procedures":
+            result = list_procedures(
+                arguments.get("schema"),
+                arguments.get("include_definition", False),
+            )
+        elif name == "list_all_procedures":
+            result = list_all_procedures(
+                arguments.get("include_definition", False),
+                arguments.get("database_filter"),
+            )
+        elif name == "get_procedure_details":
+            result = get_procedure_details(
+                arguments["procedure"],
+                arguments.get("schema", "dbo"),
+            )
+        elif name == "get_procedure_parameters":
+            result = get_procedure_parameters(
+                arguments["procedure"],
+                arguments.get("schema", "dbo"),
+            )
+        elif name == "export_procedures_to_files":
+            result = export_procedures_to_files(
+                arguments["output_dir"],
+                arguments.get("databases"),
+            )
+        elif name == "update_procedure_from_file":
+            result = update_procedure_from_file(arguments["file_path"])
+        # SQL Server Agent Job tools
+        elif name == "list_agent_jobs":
+            result = list_agent_jobs()
+        elif name == "get_job_steps":
+            result = get_job_steps(arguments["job_name"])
+        elif name == "get_job_details":
+            result = get_job_details(arguments["job_name"])
+        elif name == "get_job_schedules":
+            result = get_job_schedules(arguments["job_name"])
+        elif name == "get_job_history":
+            result = get_job_history(
+                arguments["job_name"],
+                arguments.get("limit", 50),
+            )
+        elif name == "export_enabled_jobs_to_files":
+            result = export_enabled_jobs_to_files(arguments["output_dir"])
+        elif name == "update_job_step_from_file":
+            result = update_job_step_from_file(arguments["file_path"])
+        elif name == "create_job_step_from_file":
+            result = create_job_step_from_file(
+                arguments["file_path"], arguments.get("database_name"), arguments.get("auto_rename", True)
+            )
+        else:
+            raise ValueError(f"Unknown tool: {name}")
 
         return [TextContent(type="text", text=result)]
 
@@ -2277,4 +2200,5 @@ async def main():
 
 if __name__ == "__main__":
     import asyncio
+
     asyncio.run(main())
