@@ -231,29 +231,120 @@ Examples:
 
 The step_id determines the execution order in the job.
 
+## Prerequisites
+
+### ODBC Driver Installation
+
+This package requires the Microsoft ODBC Driver for SQL Server. Install it based on your operating system:
+
+**macOS:**
+```bash
+brew install unixodbc
+brew tap microsoft/mssql-release https://github.com/Microsoft/homebrew-mssql-release
+brew install msodbcsql18 mssql-tools18
+```
+
+**Ubuntu/Debian:**
+```bash
+curl https://packages.microsoft.com/keys/microsoft.asc | sudo apt-key add -
+curl https://packages.microsoft.com/config/ubuntu/$(lsb_release -rs)/prod.list | sudo tee /etc/apt/sources.list.d/mssql-release.list
+sudo apt-get update
+sudo ACCEPT_EULA=Y apt-get install -y msodbcsql18 mssql-tools18
+```
+
+**Windows:**
+Download and install from [Microsoft ODBC Driver for SQL Server](https://docs.microsoft.com/en-us/sql/connect/odbc/download-odbc-driver-for-sql-server)
+
 ## Installation
 
 ### Using pip
 
 ```bash
-cd mssql_db_mcp
+pip install mssql-agent-mcp
+```
+
+### With Azure AD Authentication Support
+
+```bash
+pip install mssql-agent-mcp[azure]
+```
+
+### Development Installation
+
+```bash
+cd mssql-agent-mcp
 pip install -e .
 ```
 
-### Using uv (recommended)
+## Security Configuration
 
+### Read-Only Mode (Default)
+
+By default, **write operations are disabled** for safety. The server runs in read-only mode to prevent accidental data modification.
+
+```env
+# Default: Read-only mode enabled (safe for exploration)
+MSSQL_READONLY=true
+```
+
+**To enable write operations** (required for `execute`, `update_procedure_from_file`, `create_job_step_from_file`, etc.):
+
+```env
+# Enable write operations (use with caution)
+MSSQL_READONLY=false
+```
+
+### Environment Variables
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `MSSQL_SERVER` | `localhost` | SQL Server hostname or IP |
+| `MSSQL_DATABASE` | `master` | Default database |
+| `MSSQL_USER` | *(empty)* | SQL Server username (for SQL auth) |
+| `MSSQL_PASSWORD` | *(empty)* | SQL Server password (for SQL auth) |
+| `MSSQL_PORT` | `1433` | SQL Server port |
+| `MSSQL_DRIVER` | `ODBC Driver 18 for SQL Server` | ODBC driver name |
+| `MSSQL_ENCRYPT` | `yes` | Connection encryption (`yes`/`no`) |
+| `MSSQL_TRUST_SERVER_CERTIFICATE` | `no` | Trust self-signed certificates (`yes`/`no`) |
+| `MSSQL_AUTH_MODE` | `sql` | Authentication mode: `sql`, `windows`, or `azure` |
+| `MSSQL_READONLY` | `true` | Block write operations (`true`/`false`) |
+
+### Authentication Modes
+
+**SQL Server Authentication (default):**
+```env
+MSSQL_AUTH_MODE=sql
+MSSQL_USER=your_username
+MSSQL_PASSWORD=your_password
+```
+
+**Windows Authentication (Integrated Security):**
+```env
+MSSQL_AUTH_MODE=windows
+# No username/password needed - uses current Windows credentials
+```
+
+**Azure AD Authentication:**
 ```bash
-cd mssql_db_mcp
-uv pip install -e .
+# Install with Azure support
+pip install mssql-agent-mcp[azure]
+```
+```env
+MSSQL_AUTH_MODE=azure
+# Uses DefaultAzureCredential - supports managed identity, Azure CLI, etc.
+```
+
+### Cloud Connections (Azure SQL)
+
+For Azure SQL Database, encryption is required:
+
+```env
+MSSQL_SERVER=your-server.database.windows.net
+MSSQL_ENCRYPT=yes
+MSSQL_TRUST_SERVER_CERTIFICATE=no
 ```
 
 ## Configuration
-
-Create a `.env` file based on `.env.example`:
-
-```bash
-cp .env.example .env
-```
 
 Configure your database connection:
 
@@ -263,6 +354,7 @@ MSSQL_DATABASE=your_database
 MSSQL_USER=your_username
 MSSQL_PASSWORD=your_password
 MSSQL_PORT=1433
+MSSQL_READONLY=false  # Enable write operations if needed
 ```
 
 ## Usage with Claude Desktop
