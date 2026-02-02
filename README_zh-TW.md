@@ -1,0 +1,427 @@
+# MSSQL Agent MCP
+
+一個 Model Context Protocol (MCP) 伺服器，提供與 Microsoft SQL Server 資料庫互動及管理 SQL Server Agent 作業的工具。
+
+## 功能特色
+
+此 MCP 伺服器提供以下工具：
+
+### 資料庫工具
+
+| 工具 | 說明 |
+|------|------|
+| `query` | 執行 SELECT 查詢並回傳結果 |
+| `execute` | 執行 INSERT、UPDATE、DELETE、CREATE 等語句 |
+| `list_tables` | 列出資料庫中所有資料表 |
+| `describe_table` | 取得資料表結構，包含欄位、型別和約束條件 |
+| `list_databases` | 列出伺服器上所有資料庫 |
+| `get_table_sample` | 取得資料表的範例資料列 |
+| `get_table_indexes` | 取得資料表上定義的索引 |
+| `get_foreign_keys` | 取得外鍵關聯 |
+
+### 預存程序工具
+
+| 工具 | 說明 |
+|------|------|
+| `list_procedures` | 列出目前資料庫中所有預存程序（可選擇包含定義） |
+| `list_all_procedures` | 列出伺服器上所有資料庫的預存程序 |
+| `get_procedure_details` | 取得預存程序的詳細資訊，包含完整定義 |
+| `get_procedure_parameters` | 取得特定預存程序的參數 |
+| `export_procedures_to_files` | 匯出預存程序至 SQL 檔案，目錄結構：`{db}/{schema}/{procedure}.sql` |
+| `update_procedure_from_file` | 從編輯過的 SQL 檔案更新預存程序 |
+
+### SQL Server Agent 作業工具
+
+| 工具 | 說明 |
+|------|------|
+| `list_agent_jobs` | 列出所有 SQL Server Agent 作業及其狀態和類別 |
+| `get_job_steps` | 取得特定作業的所有步驟，包含命令和流程控制 |
+| `get_job_details` | 取得作業的詳細設定和最後執行資訊 |
+| `get_job_schedules` | 取得作業的排程設定 |
+| `get_job_history` | 取得作業的執行歷史記錄 |
+| `export_enabled_jobs_to_files` | 匯出所有啟用的作業和步驟至 SQL 檔案 |
+| `update_job_step_from_file` | 從編輯過的 SQL 檔案更新現有作業步驟 |
+| `create_job_step_from_file` | 從 SQL 檔案建立新的作業步驟（自動重新命名格式不正確的檔案） |
+
+
+## 🌟 與眾不同之處
+
+市面上有許多 MSSQL MCP 伺服器，但本專案提供其他工具**沒有的獨特功能**：
+
+| 功能 | 說明 | 重要性 |
+|------|------|--------|
+| **SQL Server Agent 作業管理** | 完整的 Agent 作業、步驟和排程 CRUD 操作 | 大多數 MCP 伺服器只處理資料庫查詢，本工具讓您管理整個自動化基礎架構 |
+| **作業即程式碼工作流程** | 匯出啟用的作業至檔案、本機編輯、推送變更回伺服器 | 為您的 SQL Agent 作業啟用 Git 版本控制 - 追蹤變更、審查 PR、輕鬆回滾 |
+| **預存程序即程式碼** | 匯出/匯入預存程序並保留中繼資料 | 以適當的目錄結構像管理應用程式程式碼一樣管理預存程序 |
+| **智慧檔案命名** | 自動重新命名檔案為 `{step_id}_{step_name}.sql` 格式 | 建立新作業步驟時防止衝突並維持一致性 |
+| **語法驗證** | 在套用變更前使用 `SET PARSEONLY` 檢查 | 在錯誤破壞生產環境作業之前先行捕捉 SQL 錯誤 |
+| **中繼資料標頭** | 在檔案註解中保留作業/程序的中繼資料 | 永遠不會遺失建立或修改時間等上下文資訊 |
+
+### 與其他 MSSQL MCP 伺服器的比較
+
+| 功能 | 本伺服器 | 其他伺服器 |
+|------|:--------:|:----------:|
+| 基本查詢 (SELECT, INSERT, UPDATE) | ✅ | ✅ |
+| 結構描述檢查 | ✅ | ✅ |
+| SQL Server Agent 作業列表 | ✅ | ❌ |
+| 作業步驟管理 | ✅ | ❌ |
+| 作業排程檢視 | ✅ | ❌ |
+| 匯出作業至檔案 | ✅ | ❌ |
+| 從檔案更新作業 | ✅ | ❌ |
+| 預存程序匯出/匯入 | ✅ | ❌ |
+| 語法預先驗證 | ✅ | ❌ |
+
+
+## 預存程序管理
+
+此 MCP 伺服器提供完整的工作流程，將預存程序以程式碼方式管理：
+
+### 1. 匯出預存程序至檔案
+
+將指定資料庫的所有預存程序匯出至目錄結構：
+
+```
+使用 export_procedures_to_files，設定 output_dir: "/path/to/procedures"
+可選擇指定 databases: ["materialdb", "salesdb"]
+```
+
+這會建立以下結構：
+```
+procedures/
+├── materialdb/
+│   ├── dbo/
+│   │   ├── usp_get_facility_info_data.sql
+│   │   ├── usp_update_inventory.sql
+│   │   └── usp_process_orders.sql
+│   └── reporting/
+│       └── usp_generate_report.sql
+├── salesdb/
+│   └── dbo/
+│       └── usp_calculate_totals.sql
+└── ...
+```
+
+**SQL 檔案** 包含：
+- 中繼資料標頭（資料庫、結構描述、程序名稱、建立/修改日期）
+- 完整的程序定義（CREATE PROCEDURE 語句）
+
+### 2. 編輯並更新預存程序
+
+編輯 SQL 檔案後，將變更推送至 SQL Server：
+
+```
+使用 update_procedure_from_file，設定 file_path: "/path/to/procedures/materialdb/dbo/usp_get_facility_info_data.sql"
+```
+
+此工具會：
+1. 解析檔案路徑以擷取資料庫、結構描述和程序名稱
+2. 若存在標頭註解，也會讀取其中的中繼資料
+3. 自動將 `CREATE PROCEDURE` 轉換為 `ALTER PROCEDURE`
+4. 在更新前驗證程序是否存在
+5. 執行 ALTER 語句以更新程序
+
+### 預存程序檔案範例
+
+```sql
+-- Database: materialdb
+-- Schema: dbo
+-- Procedure: usp_get_facility_info_data
+-- Created: 2026-01-05 10:30:00
+-- Modified: 2026-01-26 14:22:00
+-- ============================================
+
+CREATE PROCEDURE [dbo].[usp_get_facility_info_data]
+AS
+BEGIN
+    -- 您的程序邏輯
+    SELECT * FROM facility_info
+END
+```
+
+## SQL Server Agent 作業管理
+
+此 MCP 伺服器提供完整的工作流程，將 SQL Server Agent 作業以程式碼方式管理：
+
+### 1. 匯出作業至檔案
+
+將所有啟用（非棄用）的作業匯出至目錄結構：
+
+```
+使用 export_enabled_jobs_to_files，設定 output_dir: "/path/to/agent_server_jobs"
+```
+
+這會建立以下結構：
+```
+agent_server_jobs/
+├── Job_Name_1/
+│   ├── job_info.json          # 作業中繼資料（排程、說明等）
+│   ├── 01_first_step.sql      # 步驟 1 的 SQL 命令
+│   ├── 02_second_step.sql     # 步驟 2 的 SQL 命令
+│   └── 03_third_step.sql      # 步驟 3 的 SQL 命令
+├── Job_Name_2/
+│   ├── job_info.json
+│   ├── 01_step_one.sql
+│   └── 02_step_two.sql
+└── ...
+```
+
+**job_info.json** 包含：
+- 作業 ID、名稱和說明
+- 啟用狀態和類別
+- 擁有者和通知設定
+- 排程設定（頻率、間隔、啟用時間）
+- 建立和修改日期
+
+**SQL 檔案** 包含：
+- 中繼資料標頭，含作業名稱、步驟 ID、步驟名稱、子系統和資料庫
+- 實際的 SQL 命令
+
+### 2. 編輯現有作業步驟
+
+編輯 SQL 檔案後，將變更推送至 SQL Server：
+
+```
+使用 update_job_step_from_file，設定 file_path: "/path/to/agent_server_jobs/Job_Name/02_step_name.sql"
+```
+
+此工具會：
+1. 解析檔案路徑以擷取作業名稱和步驟 ID
+2. 讀取 SQL 內容（略過中繼資料標頭）
+3. 使用 `SET PARSEONLY` 驗證 SQL 語法
+4. 使用 `sp_update_jobstep` 更新 SQL Server 中的作業步驟
+
+### 3. 建立新作業步驟
+
+透過在作業目錄中新增 SQL 檔案來建立新步驟：
+
+```
+使用 create_job_step_from_file，設定 file_path: "/path/to/agent_server_jobs/Job_Name/my_new_step.sql"
+```
+
+此工具會自動：
+1. **驗證/重新命名檔案** - 如果檔案名稱不符合 `{step_id}_{step_name}.sql` 格式，它會：
+   - 掃描資料夾中現有的 SQL 檔案以找出已使用的步驟 ID
+   - 查詢資料庫中現有的步驟 ID
+   - 決定下一個可用的步驟 ID
+   - 重新命名檔案（例如 `my_new_step.sql` → `03_my_new_step.sql`）
+
+2. **驗證 SQL 語法** - 在建立步驟前檢查語法錯誤
+
+3. **建立步驟** - 使用 `sp_add_jobstep` 在 SQL Server 中建立步驟
+
+4. **更新檔案** - 為 SQL 檔案新增適當的中繼資料標頭
+
+**參數：**
+- `file_path`（必要）：SQL 檔案的路徑
+- `database_name`（選用）：步驟執行的目標資料庫（預設為 'master'）
+- `auto_rename`（選用）：自動重新命名格式不正確的檔案（預設為 true）
+
+### 檔案命名格式
+
+SQL 檔案必須遵循以下命名規則：
+```
+{step_id}_{step_name}.sql
+```
+
+範例：
+- `01_truncate_tables.sql`
+- `02_load_data.sql`
+- `03_update_statistics.sql`
+- `10_cleanup.sql`
+
+step_id 決定作業中的執行順序。
+
+## 安裝
+
+### 使用 pip
+
+```bash
+cd mssql_db_mcp
+pip install -e .
+```
+
+### 使用 uv（推薦）
+
+```bash
+cd mssql_db_mcp
+uv pip install -e .
+```
+
+## 設定
+
+根據 `.env.example` 建立 `.env` 檔案：
+
+```bash
+cp .env.example .env
+```
+
+設定您的資料庫連線：
+
+```env
+MSSQL_SERVER=localhost
+MSSQL_DATABASE=your_database
+MSSQL_USER=your_username
+MSSQL_PASSWORD=your_password
+MSSQL_PORT=1433
+```
+
+## 在 Claude Desktop 中使用
+
+新增至您的 Claude Desktop 設定檔：
+
+**macOS**: `~/Library/Application Support/Claude/claude_desktop_config.json`
+**Windows**: `%APPDATA%\Claude\claude_desktop_config.json`
+
+```json
+{
+  "mcpServers": {
+    "mssql": {
+      "command": "python",
+      "args": ["-m", "mssql_mcp.server"],
+      "cwd": "/path/to/eagle_eye_sql_agent_job/mssql_db_mcp/src",
+      "env": {
+        "MSSQL_SERVER": "localhost",
+        "MSSQL_DATABASE": "your_database",
+        "MSSQL_USER": "your_username",
+        "MSSQL_PASSWORD": "your_password",
+        "MSSQL_PORT": "1433"
+      }
+    }
+  }
+}
+```
+
+或者如果已安裝為套件：
+
+```json
+{
+  "mcpServers": {
+    "mssql": {
+      "command": "mssql-agent-mcp",
+      "env": {
+        "MSSQL_SERVER": "localhost",
+        "MSSQL_DATABASE": "your_database",
+        "MSSQL_USER": "your_username",
+        "MSSQL_PASSWORD": "your_password"
+      }
+    }
+  }
+}
+```
+
+## 在 VS Code 中使用
+
+新增至您的 VS Code MCP 設定（`.vscode/mcp.json`）：
+
+```json
+{
+  "servers": {
+    "mssql": {
+      "command": "python",
+      "args": ["-m", "mssql_mcp.server"],
+      "cwd": "${workspaceFolder}/mssql_db_mcp/src",
+      "env": {
+        "MSSQL_SERVER": "localhost",
+        "MSSQL_DATABASE": "your_database",
+        "MSSQL_USER": "your_username",
+        "MSSQL_PASSWORD": "your_password"
+      }
+    }
+  }
+}
+```
+
+## 工具使用範例
+
+### 資料庫操作
+
+#### 查詢資料
+```
+使用 query 工具：SELECT TOP 10 * FROM Customers
+```
+
+#### 列出資料表
+```
+使用 list_tables 工具查看資料庫中所有資料表
+```
+
+#### 描述資料表結構
+```
+使用 describe_table 工具，設定 table: "Customers" 以查看其結構
+```
+
+#### 執行語句
+```
+使用 execute 工具：INSERT INTO Customers (Name) VALUES ('John Doe')
+```
+
+### 預存程序操作
+
+#### 列出目前資料庫中的所有預存程序
+```
+使用 list_procedures 查看所有預存程序
+可選擇設定 include_definition: true 以包含完整程序碼
+```
+
+#### 列出所有資料庫的預存程序
+```
+使用 list_all_procedures 查看所有資料庫的預存程序
+可選擇設定 database_filter: "material" 來過濾資料庫名稱
+```
+
+#### 匯出預存程序至檔案
+```
+使用 export_procedures_to_files，設定 output_dir: "/home/user/procedures"
+可選擇指定 databases: ["materialdb", "salesdb"]
+```
+
+#### 編輯後更新預存程序
+```
+使用 update_procedure_from_file，設定 file_path: "/home/user/procedures/materialdb/dbo/usp_get_data.sql"
+```
+
+### SQL Server Agent 作業操作
+
+#### 列出所有 Agent 作業
+```
+使用 list_agent_jobs 查看所有作業及其狀態
+```
+
+#### 匯出作業至檔案
+```
+使用 export_enabled_jobs_to_files，設定 output_dir: "/home/user/agent_jobs"
+```
+
+#### 編輯後更新現有步驟
+```
+使用 update_job_step_from_file，設定 file_path: "/home/user/agent_jobs/Daily_Backup/02_backup_database.sql"
+```
+
+#### 建立新步驟（檔案將自動重新命名）
+```
+# 建立檔案：/home/user/agent_jobs/Daily_Backup/new_cleanup_step.sql
+# 內容為：DELETE FROM TempTable WHERE CreatedDate < DATEADD(day, -7, GETDATE())
+
+使用 create_job_step_from_file，設定 file_path: "/home/user/agent_jobs/Daily_Backup/new_cleanup_step.sql"
+
+# 結果：檔案重新命名為 "03_new_cleanup_step.sql" 並在 SQL Server 中建立步驟
+```
+
+## 開發
+
+```bash
+# 以開發模式安裝
+pip install -e .
+
+# 直接執行伺服器
+python -m mssql_mcp.server
+```
+
+## 系統需求
+
+- Python 3.10+
+- Microsoft SQL Server（任何支援的版本）
+
+## 授權
+
+MIT
