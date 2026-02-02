@@ -1,0 +1,32 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "mssql-agent-mcp"
+version = "1.0.0"
+description = "MCP server for Microsoft SQL Server with SQL Agent job management and stored procedure version control"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+keywords = [
+    "mcp",
+    "mssql",
+    "sql-server",
+    "sql-agent",
+    "database",
+    "agent-jobs",
+    "stored-procedures",
+    "devops",
+    "model-context-protocol",
+]
+dependencies = [
+    "mcp>=1.0.0",
+    "pymssql>=2.2.11",
+]
+
+[project.scripts]
+mssql-agent-mcp = "mssql_mcp.server:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mssql_mcp"]
