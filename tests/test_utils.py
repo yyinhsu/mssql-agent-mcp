@@ -63,6 +63,71 @@ class TestValidateQuery:
         is_valid, error = utils.validate_query("INSERT INTO Products VALUES (1, 'Test')")
         assert is_valid is True
 
+    def test_validate_query_insert_blocked_granular(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Test that INSERT is blocked when ALLOW_INSERT is false."""
+        monkeypatch.setenv("MSSQL_READONLY", "false")
+        monkeypatch.setenv("MSSQL_ALLOW_INSERT", "false")
+        utils = _reimport_utils()
+        is_valid, error = utils.validate_query("INSERT INTO Products VALUES (1, 'Test')")
+        assert is_valid is False
+        assert "blocked" in error.lower() or "disabled" in error.lower()
+
+    def test_validate_query_update_blocked_granular(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Test that UPDATE is blocked when ALLOW_UPDATE is false."""
+        monkeypatch.setenv("MSSQL_READONLY", "false")
+        monkeypatch.setenv("MSSQL_ALLOW_UPDATE", "false")
+        utils = _reimport_utils()
+        is_valid, error = utils.validate_query("UPDATE Products SET Price = 10")
+        assert is_valid is False
+        assert "blocked" in error.lower() or "disabled" in error.lower()
+
+    def test_validate_query_delete_blocked_granular(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Test that DELETE is blocked when ALLOW_DELETE is false."""
+        monkeypatch.setenv("MSSQL_READONLY", "false")
+        monkeypatch.setenv("MSSQL_ALLOW_DELETE", "false")
+        utils = _reimport_utils()
+        is_valid, error = utils.validate_query("DELETE FROM Products")
+        assert is_valid is False
+        assert "blocked" in error.lower() or "disabled" in error.lower()
+
+    def test_validate_query_ddl_blocked_granular(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Test that DDL is blocked when ALLOW_DDL is false."""
+        monkeypatch.setenv("MSSQL_READONLY", "false")
+        monkeypatch.setenv("MSSQL_ALLOW_DDL", "false")
+        utils = _reimport_utils()
+        is_valid, error = utils.validate_query("CREATE TABLE Test (id INT)")
+        assert is_valid is False
+        assert "blocked" in error.lower() or "disabled" in error.lower()
+
+    def test_validate_query_exec_blocked_granular(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Test that EXEC is blocked when ALLOW_EXEC is false."""
+        monkeypatch.setenv("MSSQL_READONLY", "false")
+        monkeypatch.setenv("MSSQL_ALLOW_EXEC", "false")
+        utils = _reimport_utils()
+        is_valid, error = utils.validate_query("EXEC sp_helpdb")
+        assert is_valid is False
+        assert "blocked" in error.lower() or "disabled" in error.lower()
+
+    def test_validate_query_mixed_permissions(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Test that only specific operations are blocked with mixed permissions."""
+        monkeypatch.setenv("MSSQL_READONLY", "false")
+        monkeypatch.setenv("MSSQL_ALLOW_INSERT", "true")
+        monkeypatch.setenv("MSSQL_ALLOW_UPDATE", "false")
+        monkeypatch.setenv("MSSQL_ALLOW_DELETE", "false")
+        utils = _reimport_utils()
+
+        # INSERT should be allowed
+        is_valid, _ = utils.validate_query("INSERT INTO Products VALUES (1, 'Test')")
+        assert is_valid is True
+
+        # UPDATE should be blocked
+        is_valid, _ = utils.validate_query("UPDATE Products SET Price = 10")
+        assert is_valid is False
+
+        # DELETE should be blocked
+        is_valid, _ = utils.validate_query("DELETE FROM Products")
+        assert is_valid is False
+
 
 # ============================================
 # Tests for format_result

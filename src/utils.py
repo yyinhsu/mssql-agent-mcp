@@ -7,27 +7,36 @@ import struct
 import pyodbc
 import sqlparse
 
-from .config import BLOCKED_STATEMENT_TYPES, DB_CONFIG, READONLY_MODE
+from .config import DB_CONFIG, get_blocked_statements, is_readonly
 
 
 def validate_query(sql: str) -> tuple[bool, str]:
-    """Validate SQL query against readonly restrictions."""
-    if not READONLY_MODE:
+    """Validate SQL query against permission restrictions."""
+    blocked_statements = get_blocked_statements()
+
+    # If nothing is blocked, allow all queries
+    if not blocked_statements:
         return True, ""
 
     try:
         parsed = sqlparse.parse(sql)
         for statement in parsed:
             stmt_type = statement.get_type()
-            if stmt_type and stmt_type.upper() in BLOCKED_STATEMENT_TYPES:
-                return False, f"Blocked: {stmt_type} statements are not allowed in read-only mode."
+            if stmt_type and stmt_type.upper() in blocked_statements:
+                if is_readonly():
+                    return False, f"Blocked: {stmt_type} statements are not allowed in read-only mode."
+                else:
+                    return False, f"Blocked: {stmt_type} statements are disabled by configuration."
 
             tokens = [t for t in statement.tokens if not t.is_whitespace]
             if tokens:
                 first_token = str(tokens[0]).upper().strip()
-                for blocked in BLOCKED_STATEMENT_TYPES:
+                for blocked in blocked_statements:
                     if first_token.startswith(blocked):
-                        return False, f"Blocked: {blocked} statements are not allowed in read-only mode."
+                        if is_readonly():
+                            return False, f"Blocked: {blocked} statements are not allowed in read-only mode."
+                        else:
+                            return False, f"Blocked: {blocked} statements are disabled by configuration."
     except Exception as e:
         return False, f"Query validation failed: {str(e)}"
 

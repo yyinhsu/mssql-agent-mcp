@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from ..config import READONLY_MODE
+from ..config import is_readonly
 from ..utils import format_result, get_connection, rows_to_dicts, validate_query
 
 
@@ -30,10 +30,10 @@ def execute(
     sql: Annotated[str, "The SQL statement to execute (INSERT, UPDATE, DELETE, CREATE, etc.)"]
 ) -> str:
     """Execute a SQL statement (INSERT, UPDATE, DELETE, CREATE, etc.) and return affected rows count."""
-    if READONLY_MODE:
-        return format_result({
-            "error": "Write operations are disabled in read-only mode. Set MSSQL_READONLY=false to enable."
-        })
+    # Use validate_query for granular permission checking
+    is_valid, error_msg = validate_query(sql)
+    if not is_valid:
+        return format_result({"error": error_msg})
 
     conn = get_connection()
     try:

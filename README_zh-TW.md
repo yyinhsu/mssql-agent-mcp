@@ -342,6 +342,40 @@ MSSQL_READONLY=true
 MSSQL_READONLY=false
 ```
 
+### 細粒度權限控制
+
+當 `MSSQL_READONLY=false` 時，您可以使用以下環境變數進一步控制允許的操作：
+
+| 變數 | 預設值 | 控制範圍 |
+|------|--------|----------|
+| `MSSQL_ALLOW_INSERT` | `true` | INSERT、MERGE 語句 |
+| `MSSQL_ALLOW_UPDATE` | `true` | UPDATE 語句 |
+| `MSSQL_ALLOW_DELETE` | `true` | DELETE、TRUNCATE 語句 |
+| `MSSQL_ALLOW_DDL` | `true` | CREATE、ALTER、DROP、GRANT、REVOKE、DENY |
+| `MSSQL_ALLOW_EXEC` | `true` | EXEC、EXECUTE（也控制作業步驟更新） |
+
+**範例：僅允許 SELECT 和 INSERT：**
+```env
+MSSQL_READONLY=false
+MSSQL_ALLOW_INSERT=true
+MSSQL_ALLOW_UPDATE=false
+MSSQL_ALLOW_DELETE=false
+MSSQL_ALLOW_DDL=false
+MSSQL_ALLOW_EXEC=false
+```
+
+**範例：允許資料修改但阻止結構變更：**
+```env
+MSSQL_READONLY=false
+MSSQL_ALLOW_INSERT=true
+MSSQL_ALLOW_UPDATE=true
+MSSQL_ALLOW_DELETE=true
+MSSQL_ALLOW_DDL=false
+MSSQL_ALLOW_EXEC=false
+```
+
+> **注意**：這些細粒度設定僅在 `MSSQL_READONLY=false` 時生效。當 `MSSQL_READONLY=true` 時，無論其他設定為何，所有寫入操作都會被封鎖。
+
 ### 環境變數
 
 | 變數 | 預設值 | 說明 |
@@ -355,7 +389,12 @@ MSSQL_READONLY=false
 | `MSSQL_ENCRYPT` | `yes` | 連線加密（`yes`/`no`） |
 | `MSSQL_TRUST_SERVER_CERTIFICATE` | `no` | 信任自簽憑證（`yes`/`no`） |
 | `MSSQL_AUTH_MODE` | `sql` | 驗證模式：`sql`、`windows` 或 `azure` |
-| `MSSQL_READONLY` | `true` | 封鎖寫入操作（`true`/`false`） |
+| `MSSQL_READONLY` | `true` | 封鎖所有寫入操作（`true`/`false`） |
+| `MSSQL_ALLOW_INSERT` | `true` | 允許 INSERT/MERGE（非唯讀時） |
+| `MSSQL_ALLOW_UPDATE` | `true` | 允許 UPDATE（非唯讀時） |
+| `MSSQL_ALLOW_DELETE` | `true` | 允許 DELETE/TRUNCATE（非唯讀時） |
+| `MSSQL_ALLOW_DDL` | `true` | 允許 DDL 操作（非唯讀時） |
+| `MSSQL_ALLOW_EXEC` | `true` | 允許 EXEC/EXECUTE（非唯讀時） | |
 
 ### 驗證模式
 

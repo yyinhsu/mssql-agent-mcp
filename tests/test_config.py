@@ -100,6 +100,220 @@ class TestReadonlyMode:
 
 
 # ============================================
+# Tests for Granular Permission Settings
+# ============================================
+
+@pytest.mark.unit
+class TestGranularPermissions:
+    """Tests for granular permission configuration."""
+
+    def test_allow_insert_default_true(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Test that ALLOW_INSERT defaults to True."""
+        monkeypatch.delenv("MSSQL_ALLOW_INSERT", raising=False)
+        config = _reimport_config()
+        assert config.ALLOW_INSERT is True
+
+    def test_allow_update_default_true(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Test that ALLOW_UPDATE defaults to True."""
+        monkeypatch.delenv("MSSQL_ALLOW_UPDATE", raising=False)
+        config = _reimport_config()
+        assert config.ALLOW_UPDATE is True
+
+    def test_allow_delete_default_true(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Test that ALLOW_DELETE defaults to True."""
+        monkeypatch.delenv("MSSQL_ALLOW_DELETE", raising=False)
+        config = _reimport_config()
+        assert config.ALLOW_DELETE is True
+
+    def test_allow_ddl_default_true(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Test that ALLOW_DDL defaults to True."""
+        monkeypatch.delenv("MSSQL_ALLOW_DDL", raising=False)
+        config = _reimport_config()
+        assert config.ALLOW_DDL is True
+
+    def test_allow_exec_default_true(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Test that ALLOW_EXEC defaults to True."""
+        monkeypatch.delenv("MSSQL_ALLOW_EXEC", raising=False)
+        config = _reimport_config()
+        assert config.ALLOW_EXEC is True
+
+    def test_allow_insert_false(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Test ALLOW_INSERT can be set to False."""
+        monkeypatch.setenv("MSSQL_ALLOW_INSERT", "false")
+        config = _reimport_config()
+        assert config.ALLOW_INSERT is False
+
+    def test_allow_update_false(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Test ALLOW_UPDATE can be set to False."""
+        monkeypatch.setenv("MSSQL_ALLOW_UPDATE", "false")
+        config = _reimport_config()
+        assert config.ALLOW_UPDATE is False
+
+
+# ============================================
+# Tests for Permission Functions
+# ============================================
+
+@pytest.mark.unit
+class TestPermissionFunctions:
+    """Tests for permission check functions."""
+
+    def test_is_readonly_true(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Test is_readonly returns True when READONLY_MODE is True."""
+        monkeypatch.setenv("MSSQL_READONLY", "true")
+        config = _reimport_config()
+        assert config.is_readonly() is True
+
+    def test_is_readonly_false(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Test is_readonly returns False when READONLY_MODE is False."""
+        monkeypatch.setenv("MSSQL_READONLY", "false")
+        config = _reimport_config()
+        assert config.is_readonly() is False
+
+    def test_is_insert_allowed_readonly(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Test is_insert_allowed returns False in readonly mode."""
+        monkeypatch.setenv("MSSQL_READONLY", "true")
+        monkeypatch.setenv("MSSQL_ALLOW_INSERT", "true")
+        config = _reimport_config()
+        assert config.is_insert_allowed() is False
+
+    def test_is_insert_allowed_not_readonly(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Test is_insert_allowed returns True when not readonly and allowed."""
+        monkeypatch.setenv("MSSQL_READONLY", "false")
+        monkeypatch.setenv("MSSQL_ALLOW_INSERT", "true")
+        config = _reimport_config()
+        assert config.is_insert_allowed() is True
+
+    def test_is_insert_allowed_disabled(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Test is_insert_allowed returns False when disabled."""
+        monkeypatch.setenv("MSSQL_READONLY", "false")
+        monkeypatch.setenv("MSSQL_ALLOW_INSERT", "false")
+        config = _reimport_config()
+        assert config.is_insert_allowed() is False
+
+    def test_is_update_allowed_disabled(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Test is_update_allowed returns False when disabled."""
+        monkeypatch.setenv("MSSQL_READONLY", "false")
+        monkeypatch.setenv("MSSQL_ALLOW_UPDATE", "false")
+        config = _reimport_config()
+        assert config.is_update_allowed() is False
+
+    def test_is_delete_allowed_disabled(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Test is_delete_allowed returns False when disabled."""
+        monkeypatch.setenv("MSSQL_READONLY", "false")
+        monkeypatch.setenv("MSSQL_ALLOW_DELETE", "false")
+        config = _reimport_config()
+        assert config.is_delete_allowed() is False
+
+    def test_is_ddl_allowed_disabled(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Test is_ddl_allowed returns False when disabled."""
+        monkeypatch.setenv("MSSQL_READONLY", "false")
+        monkeypatch.setenv("MSSQL_ALLOW_DDL", "false")
+        config = _reimport_config()
+        assert config.is_ddl_allowed() is False
+
+    def test_is_exec_allowed_disabled(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Test is_exec_allowed returns False when disabled."""
+        monkeypatch.setenv("MSSQL_READONLY", "false")
+        monkeypatch.setenv("MSSQL_ALLOW_EXEC", "false")
+        config = _reimport_config()
+        assert config.is_exec_allowed() is False
+
+
+# ============================================
+# Tests for get_blocked_statements
+# ============================================
+
+@pytest.mark.unit
+class TestGetBlockedStatements:
+    """Tests for get_blocked_statements function."""
+
+    def test_get_blocked_statements_readonly(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Test get_blocked_statements returns all statements in readonly mode."""
+        monkeypatch.setenv("MSSQL_READONLY", "true")
+        config = _reimport_config()
+        blocked = config.get_blocked_statements()
+        assert "INSERT" in blocked
+        assert "UPDATE" in blocked
+        assert "DELETE" in blocked
+        assert "CREATE" in blocked
+        assert "EXEC" in blocked
+
+    def test_get_blocked_statements_all_allowed(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Test get_blocked_statements returns empty set when all allowed."""
+        monkeypatch.setenv("MSSQL_READONLY", "false")
+        monkeypatch.setenv("MSSQL_ALLOW_INSERT", "true")
+        monkeypatch.setenv("MSSQL_ALLOW_UPDATE", "true")
+        monkeypatch.setenv("MSSQL_ALLOW_DELETE", "true")
+        monkeypatch.setenv("MSSQL_ALLOW_DDL", "true")
+        monkeypatch.setenv("MSSQL_ALLOW_EXEC", "true")
+        config = _reimport_config()
+        blocked = config.get_blocked_statements()
+        assert len(blocked) == 0
+
+    def test_get_blocked_statements_insert_disabled(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Test get_blocked_statements includes INSERT when disabled."""
+        monkeypatch.setenv("MSSQL_READONLY", "false")
+        monkeypatch.setenv("MSSQL_ALLOW_INSERT", "false")
+        monkeypatch.setenv("MSSQL_ALLOW_UPDATE", "true")
+        monkeypatch.setenv("MSSQL_ALLOW_DELETE", "true")
+        monkeypatch.setenv("MSSQL_ALLOW_DDL", "true")
+        monkeypatch.setenv("MSSQL_ALLOW_EXEC", "true")
+        config = _reimport_config()
+        blocked = config.get_blocked_statements()
+        assert "INSERT" in blocked
+        assert "MERGE" in blocked
+        assert "UPDATE" not in blocked
+
+    def test_get_blocked_statements_mixed(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Test get_blocked_statements with mixed permissions."""
+        monkeypatch.setenv("MSSQL_READONLY", "false")
+        monkeypatch.setenv("MSSQL_ALLOW_INSERT", "true")
+        monkeypatch.setenv("MSSQL_ALLOW_UPDATE", "false")
+        monkeypatch.setenv("MSSQL_ALLOW_DELETE", "false")
+        monkeypatch.setenv("MSSQL_ALLOW_DDL", "true")
+        monkeypatch.setenv("MSSQL_ALLOW_EXEC", "true")
+        config = _reimport_config()
+        blocked = config.get_blocked_statements()
+        assert "INSERT" not in blocked
+        assert "UPDATE" in blocked
+        assert "DELETE" in blocked
+        assert "TRUNCATE" in blocked
+        assert "CREATE" not in blocked
+
+
+# ============================================
+# Tests for get_permission_summary
+# ============================================
+
+@pytest.mark.unit
+class TestGetPermissionSummary:
+    """Tests for get_permission_summary function."""
+
+    def test_get_permission_summary_structure(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Test get_permission_summary returns expected structure."""
+        monkeypatch.setenv("MSSQL_READONLY", "false")
+        config = _reimport_config()
+        summary = config.get_permission_summary()
+        assert "readonly_mode" in summary
+        assert "allow_insert" in summary
+        assert "allow_update" in summary
+        assert "allow_delete" in summary
+        assert "allow_ddl" in summary
+        assert "allow_exec" in summary
+        assert "blocked_statements" in summary
+
+    def test_get_permission_summary_readonly(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Test get_permission_summary in readonly mode."""
+        monkeypatch.setenv("MSSQL_READONLY", "true")
+        config = _reimport_config()
+        summary = config.get_permission_summary()
+        assert summary["readonly_mode"] is True
+        assert summary["allow_insert"] is False
+        assert len(summary["blocked_statements"]) > 0
+
+
+# ============================================
 # Tests for BLOCKED_STATEMENT_TYPES
 # ============================================
 

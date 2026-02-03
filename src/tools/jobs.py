@@ -6,7 +6,7 @@ import shutil
 from pathlib import Path
 from typing import Annotated
 
-from ..config import READONLY_MODE
+from ..config import is_exec_allowed
 from ..utils import (
     format_result,
     get_connection,
@@ -488,8 +488,8 @@ def update_job_step_from_file(
     if not validation_result["valid"]:
         return format_result({"success": False, "error": f"SQL validation failed: {validation_result['error']}"})
 
-    if READONLY_MODE:
-        return format_result({"success": False, "error": "Write operations are disabled in read-only mode."})
+    if not is_exec_allowed():
+        return format_result({"success": False, "error": "EXEC operations are disabled by configuration."})
 
     # Update job step
     try:
@@ -627,8 +627,8 @@ def create_job_step_from_file(
 
     db_name = database_name or "master"
 
-    if READONLY_MODE:
-        return format_result({"success": False, "error": "Write operations are disabled in read-only mode."})
+    if not is_exec_allowed():
+        return format_result({"success": False, "error": "EXEC operations are disabled by configuration."})
 
     # Create job step
     try:

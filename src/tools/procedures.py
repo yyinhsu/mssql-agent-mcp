@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 from typing import Annotated
 
-from ..config import READONLY_MODE
+from ..config import is_ddl_allowed
 from ..utils import (
     format_result,
     get_connection,
@@ -323,8 +323,8 @@ def update_procedure_from_file(
     elif not sql_upper.startswith("ALTER"):
         return format_result({"success": False, "error": "SQL must contain CREATE or ALTER PROCEDURE statement"})
 
-    if READONLY_MODE:
-        return format_result({"success": False, "error": "Write operations are disabled in read-only mode."})
+    if not is_ddl_allowed():
+        return format_result({"success": False, "error": "DDL operations (ALTER PROCEDURE) are disabled by configuration."})
 
     safe_db_name = "".join(c for c in database_name if c.isalnum() or c in "_-")
 

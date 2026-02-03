@@ -342,6 +342,40 @@ MSSQL_READONLY=true
 MSSQL_READONLY=false
 ```
 
+### Granular Permission Control
+
+When `MSSQL_READONLY=false`, you can further control which operations are allowed using these environment variables:
+
+| Variable | Default | Controls |
+|----------|---------|----------|
+| `MSSQL_ALLOW_INSERT` | `true` | INSERT, MERGE statements |
+| `MSSQL_ALLOW_UPDATE` | `true` | UPDATE statements |
+| `MSSQL_ALLOW_DELETE` | `true` | DELETE, TRUNCATE statements |
+| `MSSQL_ALLOW_DDL` | `true` | CREATE, ALTER, DROP, GRANT, REVOKE, DENY |
+| `MSSQL_ALLOW_EXEC` | `true` | EXEC, EXECUTE (also controls job step updates) |
+
+**Example: Allow only SELECT and INSERT:**
+```env
+MSSQL_READONLY=false
+MSSQL_ALLOW_INSERT=true
+MSSQL_ALLOW_UPDATE=false
+MSSQL_ALLOW_DELETE=false
+MSSQL_ALLOW_DDL=false
+MSSQL_ALLOW_EXEC=false
+```
+
+**Example: Allow data modifications but block schema changes:**
+```env
+MSSQL_READONLY=false
+MSSQL_ALLOW_INSERT=true
+MSSQL_ALLOW_UPDATE=true
+MSSQL_ALLOW_DELETE=true
+MSSQL_ALLOW_DDL=false
+MSSQL_ALLOW_EXEC=false
+```
+
+> **Note**: These granular settings only take effect when `MSSQL_READONLY=false`. When `MSSQL_READONLY=true`, all write operations are blocked regardless of other settings.
+
 ### Environment Variables
 
 | Variable | Default | Description |
@@ -355,7 +389,12 @@ MSSQL_READONLY=false
 | `MSSQL_ENCRYPT` | `yes` | Connection encryption (`yes`/`no`) |
 | `MSSQL_TRUST_SERVER_CERTIFICATE` | `no` | Trust self-signed certificates (`yes`/`no`) |
 | `MSSQL_AUTH_MODE` | `sql` | Authentication mode: `sql`, `windows`, or `azure` |
-| `MSSQL_READONLY` | `true` | Block write operations (`true`/`false`) |
+| `MSSQL_READONLY` | `true` | Block all write operations (`true`/`false`) |
+| `MSSQL_ALLOW_INSERT` | `true` | Allow INSERT/MERGE (when not readonly) |
+| `MSSQL_ALLOW_UPDATE` | `true` | Allow UPDATE (when not readonly) |
+| `MSSQL_ALLOW_DELETE` | `true` | Allow DELETE/TRUNCATE (when not readonly) |
+| `MSSQL_ALLOW_DDL` | `true` | Allow DDL operations (when not readonly) |
+| `MSSQL_ALLOW_EXEC` | `true` | Allow EXEC/EXECUTE (when not readonly) | |
 
 ### Authentication Modes
 
