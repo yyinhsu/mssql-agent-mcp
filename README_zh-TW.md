@@ -1,5 +1,9 @@
 # MSSQL Agent MCP
 
+[![PyPI version](https://badge.fury.io/py/mssql-agent-mcp.svg)](https://badge.fury.io/py/mssql-agent-mcp)
+[![Python](https://img.shields.io/pypi/pyversions/mssql-agent-mcp.svg)](https://pypi.org/project/mssql-agent-mcp/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+
 一個 Model Context Protocol (MCP) 伺服器，提供與 Microsoft SQL Server 資料庫互動及管理 SQL Server Agent 作業的工具。
 不只有基本的資料庫查詢功能，還支援將預存程序和 SQL Server Agent 作業以程式碼方式管理，使用者能夠輕鬆地匯出、編輯和更新這些物件，也能將它們納入版本控制系統。
 
@@ -292,7 +296,9 @@ sudo ACCEPT_EULA=Y apt-get install -y msodbcsql18 mssql-tools18
 
 ## 安裝
 
-### 使用 pip
+此套件已發布於 [PyPI](https://pypi.org/project/mssql-agent-mcp/)。
+
+### 使用 pip（推薦）
 
 ```bash
 pip install mssql-agent-mcp
@@ -304,9 +310,16 @@ pip install mssql-agent-mcp
 pip install mssql-agent-mcp[azure]
 ```
 
+### 使用 uvx（無需安裝）
+
+```bash
+uvx mssql-agent-mcp
+```
+
 ### 開發安裝
 
 ```bash
+git clone https://github.com/yyinhsu/mssql-agent-mcp.git
 cd mssql-agent-mcp
 pip install -e .
 ```
@@ -403,28 +416,26 @@ MSSQL_READONLY=false  # 如需寫入操作請啟用
 {
   "mcpServers": {
     "mssql": {
-      "command": "python",
-      "args": ["-m", "mssql_mcp.server"],
-      "cwd": "/path/to/eagle_eye_sql_agent_job/mssql_db_mcp/src",
+      "command": "mssql-agent-mcp",
       "env": {
         "MSSQL_SERVER": "localhost",
         "MSSQL_DATABASE": "your_database",
         "MSSQL_USER": "your_username",
-        "MSSQL_PASSWORD": "your_password",
-        "MSSQL_PORT": "1433"
+        "MSSQL_PASSWORD": "your_password"
       }
     }
   }
 }
 ```
 
-或者如果已安裝為套件：
+或使用 uvx（無需安裝）：
 
 ```json
 {
   "mcpServers": {
     "mssql": {
-      "command": "mssql-agent-mcp",
+      "command": "uvx",
+      "args": ["mssql-agent-mcp"],
       "env": {
         "MSSQL_SERVER": "localhost",
         "MSSQL_DATABASE": "your_database",
@@ -444,9 +455,26 @@ MSSQL_READONLY=false  # 如需寫入操作請啟用
 {
   "servers": {
     "mssql": {
-      "command": "python",
-      "args": ["-m", "mssql_mcp.server"],
-      "cwd": "${workspaceFolder}/mssql_db_mcp/src",
+      "command": "mssql-agent-mcp",
+      "env": {
+        "MSSQL_SERVER": "localhost",
+        "MSSQL_DATABASE": "your_database",
+        "MSSQL_USER": "your_username",
+        "MSSQL_PASSWORD": "your_password"
+      }
+    }
+  }
+}
+```
+
+或使用 uvx：
+
+```json
+{
+  "servers": {
+    "mssql": {
+      "command": "uvx",
+      "args": ["mssql-agent-mcp"],
       "env": {
         "MSSQL_SERVER": "localhost",
         "MSSQL_DATABASE": "your_database",

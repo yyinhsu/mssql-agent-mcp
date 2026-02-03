@@ -1,5 +1,9 @@
 # MSSQL Agent MCP
 
+[![PyPI version](https://badge.fury.io/py/mssql-agent-mcp.svg)](https://badge.fury.io/py/mssql-agent-mcp)
+[![Python](https://img.shields.io/pypi/pyversions/mssql-agent-mcp.svg)](https://pypi.org/project/mssql-agent-mcp/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+
 A Model Context Protocol (MCP) server that provides tools for interacting with Microsoft SQL Server databases and managing SQL Server Agent Jobs.
 Beyond basic database query functionality, this server supports managing stored procedures and SQL Server Agent jobs as code. Users can easily export, edit, and update these objects, and integrate them into version control systems.
 
@@ -292,7 +296,9 @@ Download and install from [Microsoft ODBC Driver for SQL Server](https://docs.mi
 
 ## Installation
 
-### Using pip
+This package is available on [PyPI](https://pypi.org/project/mssql-agent-mcp/).
+
+### Using pip (Recommended)
 
 ```bash
 pip install mssql-agent-mcp
@@ -304,9 +310,16 @@ pip install mssql-agent-mcp
 pip install mssql-agent-mcp[azure]
 ```
 
+### Using uvx (No Installation Required)
+
+```bash
+uvx mssql-agent-mcp
+```
+
 ### Development Installation
 
 ```bash
+git clone https://github.com/yyinhsu/mssql-agent-mcp.git
 cd mssql-agent-mcp
 pip install -e .
 ```
@@ -403,28 +416,26 @@ Add to your Claude Desktop configuration file:
 {
   "mcpServers": {
     "mssql": {
-      "command": "python",
-      "args": ["-m", "mssql_mcp.server"],
-      "cwd": "/path/to/eagle_eye_sql_agent_job/mssql_db_mcp/src",
+      "command": "mssql-agent-mcp",
       "env": {
         "MSSQL_SERVER": "localhost",
         "MSSQL_DATABASE": "your_database",
         "MSSQL_USER": "your_username",
-        "MSSQL_PASSWORD": "your_password",
-        "MSSQL_PORT": "1433"
+        "MSSQL_PASSWORD": "your_password"
       }
     }
   }
 }
 ```
 
-Or if installed as a package:
+Or using uvx (no installation required):
 
 ```json
 {
   "mcpServers": {
     "mssql": {
-      "command": "mssql-agent-mcp",
+      "command": "uvx",
+      "args": ["mssql-agent-mcp"],
       "env": {
         "MSSQL_SERVER": "localhost",
         "MSSQL_DATABASE": "your_database",
@@ -444,9 +455,26 @@ Add to your VS Code MCP configuration (`.vscode/mcp.json`):
 {
   "servers": {
     "mssql": {
-      "command": "python",
-      "args": ["-m", "mssql_mcp.server"],
-      "cwd": "${workspaceFolder}/mssql_db_mcp/src",
+      "command": "mssql-agent-mcp",
+      "env": {
+        "MSSQL_SERVER": "localhost",
+        "MSSQL_DATABASE": "your_database",
+        "MSSQL_USER": "your_username",
+        "MSSQL_PASSWORD": "your_password"
+      }
+    }
+  }
+}
+```
+
+Or using uvx:
+
+```json
+{
+  "servers": {
+    "mssql": {
+      "command": "uvx",
+      "args": ["mssql-agent-mcp"],
       "env": {
         "MSSQL_SERVER": "localhost",
         "MSSQL_DATABASE": "your_database",
