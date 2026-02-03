@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.0.0] - 2026-02-02
+## [1.0.0] - 2026-02-03
 
 ### Added
 - **Database tools**: query, execute, list_tables, describe_table, list_databases, get_table_sample, get_table_indexes, get_foreign_keys
@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Stored procedures-as-code** with metadata preservation
 - **SQL syntax validation** using SET PARSEONLY
 - **Smart file naming** with auto-rename capability
+- Built with **FastMCP** framework for clean, maintainable code
 
 ### Security
 - **Read-only mode** (default: enabled) - Blocks INSERT, UPDATE, DELETE, DROP, CREATE, ALTER, TRUNCATE, MERGE, EXEC, GRANT, REVOKE, DENY statements by default. Set `MSSQL_READONLY=false` to enable write operations.
