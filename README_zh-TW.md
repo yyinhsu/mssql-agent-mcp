@@ -1,6 +1,7 @@
 # MSSQL Agent MCP
 
 一個 Model Context Protocol (MCP) 伺服器，提供與 Microsoft SQL Server 資料庫互動及管理 SQL Server Agent 作業的工具。
+不只有基本的資料庫查詢功能，還支援將預存程序和 SQL Server Agent 作業以程式碼方式管理，使用者能夠輕鬆地匯出、編輯和更新這些物件，也能將它們納入版本控制系統。
 
 ## 功能特色
 
