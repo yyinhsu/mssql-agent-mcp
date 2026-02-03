@@ -56,6 +56,7 @@ While there are several MSSQL MCP servers available, this one offers **unique ca
 | **Smart File Naming** | Auto-renames files to `{step_id}_{step_name}.sql` format | Prevents conflicts and maintains consistency when creating new job steps |
 | **Syntax Validation** | Uses `SET PARSEONLY` before applying changes | Catch SQL errors before they break your production jobs |
 | **Metadata Headers** | Preserves job/procedure metadata in file comments | Never lose context about when something was created or modified |
+| **Built with FastMCP** | Modern, decorator-based tool definitions | Cleaner code, automatic schema generation, better maintainability |
 
 ### Comparison with Other MSSQL MCP Servers
 
@@ -70,6 +71,7 @@ While there are several MSSQL MCP servers available, this one offers **unique ca
 | Update jobs from files | ✅ | ❌ |
 | Stored procedure export/import | ✅ | ❌ |
 | Syntax pre-validation | ✅ | ❌ |
+| FastMCP framework | ✅ | ❌ |
 
 
 ## Stored Procedure Management
@@ -254,6 +256,38 @@ sudo ACCEPT_EULA=Y apt-get install -y msodbcsql18 mssql-tools18
 
 **Windows:**
 Download and install from [Microsoft ODBC Driver for SQL Server](https://docs.microsoft.com/en-us/sql/connect/odbc/download-odbc-driver-for-sql-server)
+
+## Requirements
+
+### Python Version
+
+- **Requires**: Python **>=3.10**
+
+### Core Dependencies
+
+| Package | Version | Purpose |
+|---------|---------|---------|
+| `fastmcp` | >=2.0.0 | High-level MCP framework with automatic schema generation |
+| `pyodbc` | >=5.0.0 | ODBC database connectivity for SQL Server |
+| `sqlparse` | >=0.5.0 | SQL parsing and formatting |
+
+> **Note**: This project uses [FastMCP](https://github.com/jlowin/fastmcp) for cleaner, more maintainable code. FastMCP provides automatic JSON schema generation from Python type hints and decorator-based tool definitions.
+
+### Optional Dependencies
+
+#### Azure Integration (`[azure]`)
+| Package | Version | Purpose |
+|---------|---------|---------|
+| `azure-identity` | >=1.15.0 | Azure Active Directory authentication |
+
+#### Development (`[dev]`)
+| Package | Version | Purpose |
+|---------|---------|---------|
+| `ruff` | >=0.4.0 | Linting and formatting |
+
+### Build System
+
+- Uses **hatchling** as the build backend
 
 ## Installation
 

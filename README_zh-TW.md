@@ -56,6 +56,7 @@
 | **智慧檔案命名** | 自動重新命名檔案為 `{step_id}_{step_name}.sql` 格式 | 建立新作業步驟時防止衝突並維持一致性 |
 | **語法驗證** | 在套用變更前使用 `SET PARSEONLY` 檢查 | 在錯誤破壞生產環境作業之前先行捕捉 SQL 錯誤 |
 | **中繼資料標頭** | 在檔案註解中保留作業/程序的中繼資料 | 永遠不會遺失建立或修改時間等上下文資訊 |
+| **使用 FastMCP 建構** | 現代化、基於裝飾器的工具定義 | 更簡潔的程式碼、自動 schema 產生、更好的可維護性 |
 
 ### 與其他 MSSQL MCP 伺服器的比較
 
@@ -70,6 +71,7 @@
 | 從檔案更新作業 | ✅ | ❌ |
 | 預存程序匯出/匯入 | ✅ | ❌ |
 | 語法預先驗證 | ✅ | ❌ |
+| FastMCP 框架 | ✅ | ❌ |
 
 
 ## 預存程序管理
@@ -254,6 +256,38 @@ sudo ACCEPT_EULA=Y apt-get install -y msodbcsql18 mssql-tools18
 
 **Windows:**
 從 [Microsoft ODBC Driver for SQL Server](https://docs.microsoft.com/en-us/sql/connect/odbc/download-odbc-driver-for-sql-server) 下載並安裝
+
+## 套件需求
+
+### Python 版本
+
+- **需求**：Python **>=3.10**
+
+### 核心相依套件
+
+| 套件 | 版本 | 用途 |
+|------|------|------|
+| `fastmcp` | >=2.0.0 | 高階 MCP 框架，自動產生 JSON schema |
+| `pyodbc` | >=5.0.0 | SQL Server 的 ODBC 資料庫連接 |
+| `sqlparse` | >=0.5.0 | SQL 解析與格式化 |
+
+> **備註**：此專案使用 [FastMCP](https://github.com/jlowin/fastmcp) 以獲得更簡潔、更易維護的程式碼。FastMCP 從 Python 型別提示自動產生 JSON schema，並提供裝飾器風格的工具定義。
+
+### 選用相依套件
+
+#### Azure 整合 (`[azure]`)
+| 套件 | 版本 | 用途 |
+|------|------|------|
+| `azure-identity` | >=1.15.0 | Azure Active Directory 驗證 |
+
+#### 開發用 (`[dev]`)
+| 套件 | 版本 | 用途 |
+|------|------|------|
+| `ruff` | >=0.4.0 | 程式碼檢查與格式化 |
+
+### 建置系統
+
+- 使用 **hatchling** 作為建置後端
 
 ## 安裝
 
