@@ -1,5 +1,5 @@
 """
-Tests for mssql_mcp/utils.py - Utility functions.
+Tests for mssql_agent_mcp/utils.py - Utility functions.
 """
 import json
 import sys
@@ -11,9 +11,9 @@ import pytest
 def _reimport_utils():
     """Force reimport of utils module to pick up env var changes."""
     for mod in list(sys.modules.keys()):
-        if "mssql_mcp" in mod:
+        if "mssql_agent_mcp" in mod:
             del sys.modules[mod]
-    from mssql_mcp import utils
+    from mssql_agent_mcp import utils
     return utils
 
 
@@ -74,21 +74,21 @@ class TestFormatResult:
 
     def test_format_result_dict(self) -> None:
         """Test formatting a dictionary."""
-        from mssql_mcp.utils import format_result
+        from mssql_agent_mcp.utils import format_result
         result = format_result({"key": "value"})
         parsed = json.loads(result)
         assert parsed["key"] == "value"
 
     def test_format_result_list(self) -> None:
         """Test formatting a list."""
-        from mssql_mcp.utils import format_result
+        from mssql_agent_mcp.utils import format_result
         result = format_result([1, 2, 3])
         parsed = json.loads(result)
         assert parsed == [1, 2, 3]
 
     def test_format_result_error(self) -> None:
         """Test formatting an error."""
-        from mssql_mcp.utils import format_result
+        from mssql_agent_mcp.utils import format_result
         result = format_result({"error": "Something went wrong"})
         parsed = json.loads(result)
         assert "error" in parsed
@@ -104,7 +104,7 @@ class TestRowsToDicts:
 
     def test_rows_to_dicts_basic(self) -> None:
         """Test converting rows to dictionaries."""
-        from mssql_mcp.utils import rows_to_dicts
+        from mssql_agent_mcp.utils import rows_to_dicts
 
         mock_cursor = MagicMock()
         mock_cursor.description = [
@@ -123,7 +123,7 @@ class TestRowsToDicts:
 
     def test_rows_to_dicts_empty(self) -> None:
         """Test converting empty rows."""
-        from mssql_mcp.utils import rows_to_dicts
+        from mssql_agent_mcp.utils import rows_to_dicts
 
         mock_cursor = MagicMock()
         mock_cursor.description = [
@@ -136,7 +136,7 @@ class TestRowsToDicts:
 
     def test_rows_to_dicts_single_row(self) -> None:
         """Test converting a single row."""
-        from mssql_mcp.utils import rows_to_dicts
+        from mssql_agent_mcp.utils import rows_to_dicts
 
         mock_cursor = MagicMock()
         mock_cursor.description = [("x", int, None, None, None, None, None)]
@@ -157,7 +157,7 @@ class TestRowToDict:
 
     def test_row_to_dict_basic(self) -> None:
         """Test converting a single row to dictionary."""
-        from mssql_mcp.utils import row_to_dict
+        from mssql_agent_mcp.utils import row_to_dict
 
         mock_cursor = MagicMock()
         mock_cursor.description = [
@@ -175,7 +175,7 @@ class TestRowToDict:
 
     def test_row_to_dict_none(self) -> None:
         """Test row_to_dict when no row is returned."""
-        from mssql_mcp.utils import row_to_dict
+        from mssql_agent_mcp.utils import row_to_dict
 
         mock_cursor = MagicMock()
         mock_cursor.description = [("id", int, None, None, None, None, None)]
@@ -195,14 +195,14 @@ class TestSanitizeFilename:
 
     def test_sanitize_filename_basic(self) -> None:
         """Test basic filename sanitization."""
-        from mssql_mcp.utils import sanitize_filename
+        from mssql_agent_mcp.utils import sanitize_filename
 
         result = sanitize_filename("my_file.sql")
         assert result == "my_file.sql"
 
     def test_sanitize_filename_special_chars(self) -> None:
         """Test sanitizing special characters."""
-        from mssql_mcp.utils import sanitize_filename
+        from mssql_agent_mcp.utils import sanitize_filename
 
         result = sanitize_filename("file/with\\special:chars")
         # Should replace or remove special chars
@@ -212,7 +212,7 @@ class TestSanitizeFilename:
 
     def test_sanitize_filename_spaces(self) -> None:
         """Test sanitizing spaces."""
-        from mssql_mcp.utils import sanitize_filename
+        from mssql_agent_mcp.utils import sanitize_filename
 
         result = sanitize_filename("my file name")
         # Should handle spaces (either keep or replace)
@@ -229,7 +229,7 @@ class TestValidateSqlSyntax:
 
     def test_validate_sql_syntax_valid_select(self) -> None:
         """Test validating a valid SELECT statement."""
-        from mssql_mcp.utils import validate_sql_syntax
+        from mssql_agent_mcp.utils import validate_sql_syntax
 
         result = validate_sql_syntax("SELECT * FROM Products")
         # Returns a dict with validation info
@@ -238,14 +238,14 @@ class TestValidateSqlSyntax:
 
     def test_validate_sql_syntax_valid_insert(self) -> None:
         """Test validating a valid INSERT statement."""
-        from mssql_mcp.utils import validate_sql_syntax
+        from mssql_agent_mcp.utils import validate_sql_syntax
 
         result = validate_sql_syntax("INSERT INTO Products (Name) VALUES ('Test')")
         assert isinstance(result, dict)
 
     def test_validate_sql_syntax_empty(self) -> None:
         """Test validating empty SQL."""
-        from mssql_mcp.utils import validate_sql_syntax
+        from mssql_agent_mcp.utils import validate_sql_syntax
 
         result = validate_sql_syntax("")
         # Empty SQL should return some form of invalid/error
@@ -265,13 +265,13 @@ class TestGetConnection:
         monkeypatch.setenv("MSSQL_READONLY", "false")
 
         for mod in list(sys.modules.keys()):
-            if "mssql_mcp" in mod:
+            if "mssql_agent_mcp" in mod:
                 del sys.modules[mod]
 
         mock_conn = MagicMock()
 
-        with patch("mssql_mcp.utils.pyodbc.connect", return_value=mock_conn):
-            from mssql_mcp.utils import get_connection
+        with patch("mssql_agent_mcp.utils.pyodbc.connect", return_value=mock_conn):
+            from mssql_agent_mcp.utils import get_connection
             conn = get_connection()
             assert conn == mock_conn
 
@@ -282,13 +282,13 @@ class TestGetConnection:
         monkeypatch.setenv("MSSQL_READONLY", "false")
 
         for mod in list(sys.modules.keys()):
-            if "mssql_mcp" in mod:
+            if "mssql_agent_mcp" in mod:
                 del sys.modules[mod]
 
         mock_conn = MagicMock()
 
-        with patch("mssql_mcp.utils.pyodbc.connect", return_value=mock_conn) as mock_connect:
-            from mssql_mcp.utils import get_connection
+        with patch("mssql_agent_mcp.utils.pyodbc.connect", return_value=mock_conn) as mock_connect:
+            from mssql_agent_mcp.utils import get_connection
             get_connection()
 
             # Verify connect was called
@@ -302,13 +302,13 @@ class TestGetConnection:
         monkeypatch.setenv("MSSQL_READONLY", "false")
 
         for mod in list(sys.modules.keys()):
-            if "mssql_mcp" in mod:
+            if "mssql_agent_mcp" in mod:
                 del sys.modules[mod]
 
         mock_conn = MagicMock()
 
-        with patch("mssql_mcp.utils.pyodbc.connect", return_value=mock_conn) as mock_connect:
-            from mssql_mcp.utils import get_connection
+        with patch("mssql_agent_mcp.utils.pyodbc.connect", return_value=mock_conn) as mock_connect:
+            from mssql_agent_mcp.utils import get_connection
             get_connection()
 
             mock_connect.assert_called_once()
@@ -323,13 +323,13 @@ class TestGetConnection:
         monkeypatch.setenv("MSSQL_READONLY", "false")
 
         for mod in list(sys.modules.keys()):
-            if "mssql_mcp" in mod:
+            if "mssql_agent_mcp" in mod:
                 del sys.modules[mod]
 
         mock_conn = MagicMock()
 
-        with patch("mssql_mcp.utils.pyodbc.connect", return_value=mock_conn) as mock_connect:
-            from mssql_mcp.utils import get_connection
+        with patch("mssql_agent_mcp.utils.pyodbc.connect", return_value=mock_conn) as mock_connect:
+            from mssql_agent_mcp.utils import get_connection
             get_connection()
 
             mock_connect.assert_called_once()
@@ -343,15 +343,15 @@ class TestGetConnection:
         monkeypatch.setenv("MSSQL_READONLY", "false")
 
         for mod in list(sys.modules.keys()):
-            if "mssql_mcp" in mod:
+            if "mssql_agent_mcp" in mod:
                 del sys.modules[mod]
 
         mock_conn = MagicMock()
         mock_token = b"\x00\x00\x00\x00test_token"
 
-        with patch("mssql_mcp.utils.pyodbc.connect", return_value=mock_conn) as mock_connect:
-            with patch("mssql_mcp.utils.get_azure_token", return_value=mock_token):
-                from mssql_mcp.utils import get_connection
+        with patch("mssql_agent_mcp.utils.pyodbc.connect", return_value=mock_conn) as mock_connect:
+            with patch("mssql_agent_mcp.utils.get_azure_token", return_value=mock_token):
+                from mssql_agent_mcp.utils import get_connection
                 get_connection()
 
                 mock_connect.assert_called_once()
@@ -382,11 +382,11 @@ class TestValidateSqlSyntaxEdgeCases:
         monkeypatch.setenv("MSSQL_READONLY", "false")
 
         for mod in list(sys.modules.keys()):
-            if "mssql_mcp" in mod:
+            if "mssql_agent_mcp" in mod:
                 del sys.modules[mod]
 
-        with patch("mssql_mcp.utils.get_connection", side_effect=Exception("Connection failed")):
-            from mssql_mcp.utils import validate_sql_syntax
+        with patch("mssql_agent_mcp.utils.get_connection", side_effect=Exception("Connection failed")):
+            from mssql_agent_mcp.utils import validate_sql_syntax
             result = validate_sql_syntax("SELECT 1")
             # Should handle error gracefully
             assert isinstance(result, dict)
@@ -395,7 +395,7 @@ class TestValidateSqlSyntaxEdgeCases:
 
     def test_validate_sql_syntax_whitespace_only(self) -> None:
         """Test validate_sql_syntax with whitespace only."""
-        from mssql_mcp.utils import validate_sql_syntax
+        from mssql_agent_mcp.utils import validate_sql_syntax
         result = validate_sql_syntax("   \n\t  ")
         assert isinstance(result, dict)
         assert result.get("valid") is False
@@ -408,8 +408,8 @@ class TestValidateSqlSyntaxEdgeCases:
         mock_conn = MagicMock()
         mock_conn.cursor.return_value = mock_cursor
 
-        with patch("mssql_mcp.utils.get_connection", return_value=mock_conn):
-            from mssql_mcp.utils import validate_sql_syntax
+        with patch("mssql_agent_mcp.utils.get_connection", return_value=mock_conn):
+            from mssql_agent_mcp.utils import validate_sql_syntax
             result = validate_sql_syntax("SELECT * FROM")
             assert isinstance(result, dict)
             # Should indicate invalid SQL
@@ -422,7 +422,7 @@ class TestValidateSqlSyntaxEdgeCases:
         mock_conn = MagicMock()
         mock_conn.cursor.return_value = mock_cursor
 
-        with patch("mssql_mcp.utils.get_connection", return_value=mock_conn):
-            from mssql_mcp.utils import validate_sql_syntax
+        with patch("mssql_agent_mcp.utils.get_connection", return_value=mock_conn):
+            from mssql_agent_mcp.utils import validate_sql_syntax
             result = validate_sql_syntax("SELECT 1; SELECT 2;")
             assert isinstance(result, dict)

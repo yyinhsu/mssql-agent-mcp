@@ -1,5 +1,5 @@
 """
-Tests for mssql_mcp/server.py - MCP server setup and tool registration.
+Tests for mssql_agent_mcp/server.py - MCP server setup and tool registration.
 """
 import subprocess
 import sys
@@ -52,29 +52,29 @@ EXPECTED_JOB_TOOLS = [
 class TestPackageStructure:
     """Tests for package structure."""
 
-    def test_mssql_mcp_package_exists(self) -> None:
-        """Test that mssql_mcp package can be imported."""
-        import mssql_mcp
-        assert mssql_mcp is not None
+    def test_mssql_agent_mcp_package_exists(self) -> None:
+        """Test that mssql_agent_mcp package can be imported."""
+        import mssql_agent_mcp
+        assert mssql_agent_mcp is not None
 
     def test_config_module_exists(self) -> None:
         """Test that config module can be imported."""
-        from mssql_mcp import config
+        from mssql_agent_mcp import config
         assert config is not None
 
     def test_utils_module_exists(self) -> None:
         """Test that utils module can be imported."""
-        from mssql_mcp import utils
+        from mssql_agent_mcp import utils
         assert utils is not None
 
     def test_tools_package_exists(self) -> None:
         """Test that tools package can be imported."""
-        from mssql_mcp import tools
+        from mssql_agent_mcp import tools
         assert tools is not None
 
     def test_server_module_exists(self) -> None:
         """Test that server module can be imported."""
-        from mssql_mcp import server
+        from mssql_agent_mcp import server
         assert server is not None
 
 
@@ -88,7 +88,7 @@ class TestToolModuleImports:
 
     def test_imports_database_tools(self) -> None:
         """Test that database tools module has expected functions."""
-        from mssql_mcp.tools import database
+        from mssql_agent_mcp.tools import database
 
         for func_name in EXPECTED_DATABASE_TOOLS:
             assert hasattr(database, func_name), f"Missing database function: {func_name}"
@@ -96,7 +96,7 @@ class TestToolModuleImports:
 
     def test_imports_procedure_tools(self) -> None:
         """Test that procedure tools module has expected functions."""
-        from mssql_mcp.tools import procedures
+        from mssql_agent_mcp.tools import procedures
 
         for func_name in EXPECTED_PROCEDURE_TOOLS:
             assert hasattr(procedures, func_name), f"Missing procedure function: {func_name}"
@@ -104,7 +104,7 @@ class TestToolModuleImports:
 
     def test_imports_job_tools(self) -> None:
         """Test that job tools module has expected functions."""
-        from mssql_mcp.tools import jobs
+        from mssql_agent_mcp.tools import jobs
 
         for func_name in EXPECTED_JOB_TOOLS:
             assert hasattr(jobs, func_name), f"Missing job function: {func_name}"
@@ -141,18 +141,18 @@ class TestServerModule:
 
     def test_server_has_mcp_instance(self) -> None:
         """Test that server has an mcp instance."""
-        from mssql_mcp import server
+        from mssql_agent_mcp import server
         assert hasattr(server, "mcp")
 
     def test_server_has_main_function(self) -> None:
         """Test that server has a main function."""
-        from mssql_mcp import server
+        from mssql_agent_mcp import server
         assert hasattr(server, "main")
         assert callable(server.main)
 
     def test_mcp_instance_is_fastmcp(self) -> None:
         """Test that mcp instance is a FastMCP."""
-        from mssql_mcp.server import mcp
+        from mssql_agent_mcp.server import mcp
         from fastmcp import FastMCP
         assert isinstance(mcp, FastMCP)
 
@@ -167,12 +167,12 @@ class TestPackageExports:
 
     def test_package_exports_main(self) -> None:
         """Test that package exports main function."""
-        from mssql_mcp import main
+        from mssql_agent_mcp import main
         assert callable(main)
 
     def test_package_exports_mcp(self) -> None:
         """Test that package exports mcp instance."""
-        from mssql_mcp import mcp
+        from mssql_agent_mcp import mcp
         assert mcp is not None
 
 
@@ -187,8 +187,8 @@ class TestSyntaxValidity:
     def test_all_modules_have_valid_syntax(self) -> None:
         """Test that all modules can be imported without syntax errors."""
         # If we got here, all imports worked
-        from mssql_mcp import config, utils, server
-        from mssql_mcp.tools import database, procedures, jobs
+        from mssql_agent_mcp import config, utils, server
+        from mssql_agent_mcp.tools import database, procedures, jobs
 
         # All imports succeeded
         assert True
@@ -206,5 +206,5 @@ class TestServerIntegration:
         """Test that the package entry point works."""
         # This tests that the package is properly installed
         # and the entry point is registered
-        from mssql_mcp.server import main
+        from mssql_agent_mcp.server import main
         assert callable(main)

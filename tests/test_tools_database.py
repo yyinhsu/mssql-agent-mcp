@@ -1,5 +1,5 @@
 """
-Tests for mssql_mcp/tools/database.py - Database tools.
+Tests for mssql_agent_mcp/tools/database.py - Database tools.
 """
 import json
 import sys
@@ -12,7 +12,7 @@ import pytest
 def _reimport_modules():
     """Force reimport of modules to pick up env var changes."""
     for mod in list(sys.modules.keys()):
-        if "mssql_mcp" in mod:
+        if "mssql_agent_mcp" in mod:
             del sys.modules[mod]
 
 
@@ -50,8 +50,8 @@ class TestQuery:
         mock_conn = MagicMock()
         mock_conn.cursor.return_value = mock_cursor
 
-        with patch("mssql_mcp.tools.database.get_connection", return_value=mock_conn):
-            from mssql_mcp.tools.database import query
+        with patch("mssql_agent_mcp.tools.database.get_connection", return_value=mock_conn):
+            from mssql_agent_mcp.tools.database import query
             result = query("SELECT ProductID, ProductName FROM Products")
 
             parsed = parse_result(result)
@@ -69,8 +69,8 @@ class TestQuery:
         mock_conn = MagicMock()
         mock_conn.cursor.return_value = mock_cursor
 
-        with patch("mssql_mcp.tools.database.get_connection", return_value=mock_conn):
-            from mssql_mcp.tools.database import query
+        with patch("mssql_agent_mcp.tools.database.get_connection", return_value=mock_conn):
+            from mssql_agent_mcp.tools.database import query
             result = query("SELECT * FROM EmptyTable")
 
             parsed = parse_result(result)
@@ -82,7 +82,7 @@ class TestQuery:
         monkeypatch.setenv("MSSQL_READONLY", "true")
         _reimport_modules()
 
-        from mssql_mcp.tools.database import query
+        from mssql_agent_mcp.tools.database import query
         result = query("INSERT INTO Products VALUES (1, 'Test')")
 
         parsed = parse_result(result)
@@ -100,8 +100,8 @@ class TestQuery:
         mock_conn = MagicMock()
         mock_conn.cursor.return_value = mock_cursor
 
-        with patch("mssql_mcp.tools.database.get_connection", return_value=mock_conn):
-            from mssql_mcp.tools.database import query
+        with patch("mssql_agent_mcp.tools.database.get_connection", return_value=mock_conn):
+            from mssql_agent_mcp.tools.database import query
             result = query("SELECT 1")
 
             parsed = parse_result(result)
@@ -127,8 +127,8 @@ class TestExecute:
         mock_conn = MagicMock()
         mock_conn.cursor.return_value = mock_cursor
 
-        with patch("mssql_mcp.tools.database.get_connection", return_value=mock_conn):
-            from mssql_mcp.tools.database import execute
+        with patch("mssql_agent_mcp.tools.database.get_connection", return_value=mock_conn):
+            from mssql_agent_mcp.tools.database import execute
             result = execute("INSERT INTO Products (Name) VALUES ('Test')")
 
             parsed = parse_result(result)
@@ -142,7 +142,7 @@ class TestExecute:
         monkeypatch.setenv("MSSQL_READONLY", "true")
         _reimport_modules()
 
-        from mssql_mcp.tools.database import execute
+        from mssql_agent_mcp.tools.database import execute
         result = execute("INSERT INTO Products (Name) VALUES ('Test')")
 
         parsed = parse_result(result)
@@ -176,8 +176,8 @@ class TestListTables:
         mock_conn = MagicMock()
         mock_conn.cursor.return_value = mock_cursor
 
-        with patch("mssql_mcp.tools.database.get_connection", return_value=mock_conn):
-            from mssql_mcp.tools.database import list_tables
+        with patch("mssql_agent_mcp.tools.database.get_connection", return_value=mock_conn):
+            from mssql_agent_mcp.tools.database import list_tables
             result = list_tables()
 
             parsed = parse_result(result)
@@ -199,8 +199,8 @@ class TestListTables:
         mock_conn = MagicMock()
         mock_conn.cursor.return_value = mock_cursor
 
-        with patch("mssql_mcp.tools.database.get_connection", return_value=mock_conn):
-            from mssql_mcp.tools.database import list_tables
+        with patch("mssql_agent_mcp.tools.database.get_connection", return_value=mock_conn):
+            from mssql_agent_mcp.tools.database import list_tables
             result = list_tables(schema="sales")
 
             parsed = parse_result(result)
@@ -234,8 +234,8 @@ class TestDescribeTable:
         mock_conn = MagicMock()
         mock_conn.cursor.return_value = mock_cursor
 
-        with patch("mssql_mcp.tools.database.get_connection", return_value=mock_conn):
-            from mssql_mcp.tools.database import describe_table
+        with patch("mssql_agent_mcp.tools.database.get_connection", return_value=mock_conn):
+            from mssql_agent_mcp.tools.database import describe_table
             result = describe_table(table="Products")
 
             parsed = parse_result(result)
@@ -266,8 +266,8 @@ class TestListDatabases:
         mock_conn = MagicMock()
         mock_conn.cursor.return_value = mock_cursor
 
-        with patch("mssql_mcp.tools.database.get_connection", return_value=mock_conn):
-            from mssql_mcp.tools.database import list_databases
+        with patch("mssql_agent_mcp.tools.database.get_connection", return_value=mock_conn):
+            from mssql_agent_mcp.tools.database import list_databases
             result = list_databases()
 
             parsed = parse_result(result)
@@ -300,8 +300,8 @@ class TestGetTableSample:
         mock_conn = MagicMock()
         mock_conn.cursor.return_value = mock_cursor
 
-        with patch("mssql_mcp.tools.database.get_connection", return_value=mock_conn):
-            from mssql_mcp.tools.database import get_table_sample
+        with patch("mssql_agent_mcp.tools.database.get_connection", return_value=mock_conn):
+            from mssql_agent_mcp.tools.database import get_table_sample
             result = get_table_sample(table="Products")
 
             parsed = parse_result(result)
@@ -335,8 +335,8 @@ class TestGetTableIndexes:
         mock_conn = MagicMock()
         mock_conn.cursor.return_value = mock_cursor
 
-        with patch("mssql_mcp.tools.database.get_connection", return_value=mock_conn):
-            from mssql_mcp.tools.database import get_table_indexes
+        with patch("mssql_agent_mcp.tools.database.get_connection", return_value=mock_conn):
+            from mssql_agent_mcp.tools.database import get_table_indexes
             result = get_table_indexes(table="Products")
 
             parsed = parse_result(result)
@@ -369,8 +369,8 @@ class TestGetForeignKeys:
         mock_conn = MagicMock()
         mock_conn.cursor.return_value = mock_cursor
 
-        with patch("mssql_mcp.tools.database.get_connection", return_value=mock_conn):
-            from mssql_mcp.tools.database import get_foreign_keys
+        with patch("mssql_agent_mcp.tools.database.get_connection", return_value=mock_conn):
+            from mssql_agent_mcp.tools.database import get_foreign_keys
             result = get_foreign_keys(table="Orders")
 
             parsed = parse_result(result)
@@ -387,9 +387,9 @@ class TestDatabaseToolsIntegration:
 
     def test_list_tables_real(self, test_db_connection: Any) -> None:
         """Test listing tables on real database."""
-        from mssql_mcp.tools.database import list_tables
+        from mssql_agent_mcp.tools.database import list_tables
 
-        with patch("mssql_mcp.tools.database.get_connection", return_value=test_db_connection):
+        with patch("mssql_agent_mcp.tools.database.get_connection", return_value=test_db_connection):
             result = list_tables()
             parsed = parse_result(result)
             assert isinstance(parsed, (list, dict))

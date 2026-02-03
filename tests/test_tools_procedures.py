@@ -1,5 +1,5 @@
 """
-Tests for mssql_mcp/tools/procedures.py - Stored procedure tools.
+Tests for mssql_agent_mcp/tools/procedures.py - Stored procedure tools.
 """
 import json
 import os
@@ -14,7 +14,7 @@ import pytest
 def _reimport_modules():
     """Force reimport of modules to pick up env var changes."""
     for mod in list(sys.modules.keys()):
-        if "mssql_mcp" in mod:
+        if "mssql_agent_mcp" in mod:
             del sys.modules[mod]
 
 
@@ -53,8 +53,8 @@ class TestListProcedures:
         mock_conn = MagicMock()
         mock_conn.cursor.return_value = mock_cursor
 
-        with patch("mssql_mcp.tools.procedures.get_connection", return_value=mock_conn):
-            from mssql_mcp.tools.procedures import list_procedures
+        with patch("mssql_agent_mcp.tools.procedures.get_connection", return_value=mock_conn):
+            from mssql_agent_mcp.tools.procedures import list_procedures
             result = list_procedures()
 
             parsed = parse_result(result)
@@ -77,8 +77,8 @@ class TestListProcedures:
         mock_conn = MagicMock()
         mock_conn.cursor.return_value = mock_cursor
 
-        with patch("mssql_mcp.tools.procedures.get_connection", return_value=mock_conn):
-            from mssql_mcp.tools.procedures import list_procedures
+        with patch("mssql_agent_mcp.tools.procedures.get_connection", return_value=mock_conn):
+            from mssql_agent_mcp.tools.procedures import list_procedures
             result = list_procedures(schema="sales")
 
             parsed = parse_result(result)
@@ -112,8 +112,8 @@ class TestListAllProcedures:
         mock_conn = MagicMock()
         mock_conn.cursor.return_value = mock_cursor
 
-        with patch("mssql_mcp.tools.procedures.get_connection", return_value=mock_conn):
-            from mssql_mcp.tools.procedures import list_all_procedures
+        with patch("mssql_agent_mcp.tools.procedures.get_connection", return_value=mock_conn):
+            from mssql_agent_mcp.tools.procedures import list_all_procedures
             result = list_all_procedures()
 
             parsed = parse_result(result)
@@ -145,8 +145,8 @@ class TestGetProcedureDetails:
         mock_conn = MagicMock()
         mock_conn.cursor.return_value = mock_cursor
 
-        with patch("mssql_mcp.tools.procedures.get_connection", return_value=mock_conn):
-            from mssql_mcp.tools.procedures import get_procedure_details
+        with patch("mssql_agent_mcp.tools.procedures.get_connection", return_value=mock_conn):
+            from mssql_agent_mcp.tools.procedures import get_procedure_details
             result = get_procedure_details(procedure="usp_GetProducts")
 
             parsed = parse_result(result)
@@ -180,8 +180,8 @@ class TestGetProcedureParameters:
         mock_conn = MagicMock()
         mock_conn.cursor.return_value = mock_cursor
 
-        with patch("mssql_mcp.tools.procedures.get_connection", return_value=mock_conn):
-            from mssql_mcp.tools.procedures import get_procedure_parameters
+        with patch("mssql_agent_mcp.tools.procedures.get_connection", return_value=mock_conn):
+            from mssql_agent_mcp.tools.procedures import get_procedure_parameters
             result = get_procedure_parameters(procedure="usp_GetProduct")
 
             parsed = parse_result(result)
@@ -201,8 +201,8 @@ class TestGetProcedureParameters:
         mock_conn = MagicMock()
         mock_conn.cursor.return_value = mock_cursor
 
-        with patch("mssql_mcp.tools.procedures.get_connection", return_value=mock_conn):
-            from mssql_mcp.tools.procedures import get_procedure_parameters
+        with patch("mssql_agent_mcp.tools.procedures.get_connection", return_value=mock_conn):
+            from mssql_agent_mcp.tools.procedures import get_procedure_parameters
             result = get_procedure_parameters(procedure="usp_NoParams")
 
             parsed = parse_result(result)
@@ -222,7 +222,7 @@ class TestExportProceduresToFiles:
         monkeypatch.setenv("MSSQL_READONLY", "true")
         _reimport_modules()
 
-        from mssql_mcp.tools.procedures import export_procedures_to_files
+        from mssql_agent_mcp.tools.procedures import export_procedures_to_files
         # This test verifies the function exists and handles readonly mode appropriately
         # The actual behavior depends on implementation
         assert callable(export_procedures_to_files)
@@ -248,8 +248,8 @@ class TestExportProceduresToFiles:
         mock_conn = MagicMock()
         mock_conn.cursor.return_value = mock_cursor
 
-        with patch("mssql_mcp.tools.procedures.get_connection", return_value=mock_conn):
-            from mssql_mcp.tools.procedures import export_procedures_to_files
+        with patch("mssql_agent_mcp.tools.procedures.get_connection", return_value=mock_conn):
+            from mssql_agent_mcp.tools.procedures import export_procedures_to_files
             result = export_procedures_to_files(output_dir=str(temp_export_dir))
 
             parsed = parse_result(result)
@@ -270,7 +270,7 @@ class TestUpdateProcedureFromFile:
         monkeypatch.setenv("MSSQL_READONLY", "true")
         _reimport_modules()
 
-        from mssql_mcp.tools.procedures import update_procedure_from_file
+        from mssql_agent_mcp.tools.procedures import update_procedure_from_file
         result = update_procedure_from_file(file_path="/nonexistent/file.sql")
 
         parsed = parse_result(result)
@@ -281,7 +281,7 @@ class TestUpdateProcedureFromFile:
         monkeypatch.setenv("MSSQL_READONLY", "false")
         _reimport_modules()
 
-        from mssql_mcp.tools.procedures import update_procedure_from_file
+        from mssql_agent_mcp.tools.procedures import update_procedure_from_file
         result = update_procedure_from_file(file_path="/nonexistent/file.sql")
 
         parsed = parse_result(result)
@@ -302,8 +302,8 @@ class TestUpdateProcedureFromFile:
 
         proc_file = sample_procedure_structure / "TestDB" / "dbo" / "usp_GetProducts.sql"
 
-        with patch("mssql_mcp.tools.procedures.get_connection", return_value=mock_conn):
-            from mssql_mcp.tools.procedures import update_procedure_from_file
+        with patch("mssql_agent_mcp.tools.procedures.get_connection", return_value=mock_conn):
+            from mssql_agent_mcp.tools.procedures import update_procedure_from_file
             result = update_procedure_from_file(file_path=str(proc_file))
 
             parsed = parse_result(result)
@@ -321,7 +321,7 @@ class TestUpdateProcedureFromFile:
         txt_file.parent.mkdir(parents=True, exist_ok=True)
         txt_file.write_text("SELECT 1;")
 
-        from mssql_mcp.tools.procedures import update_procedure_from_file
+        from mssql_agent_mcp.tools.procedures import update_procedure_from_file
         result = update_procedure_from_file(file_path=str(txt_file))
 
         parsed = parse_result(result)
@@ -356,8 +356,8 @@ class TestListAllProceduresEdgeCases:
         mock_conn = MagicMock()
         mock_conn.cursor.return_value = mock_cursor
 
-        with patch("mssql_mcp.tools.procedures.get_connection", return_value=mock_conn):
-            from mssql_mcp.tools.procedures import list_all_procedures
+        with patch("mssql_agent_mcp.tools.procedures.get_connection", return_value=mock_conn):
+            from mssql_agent_mcp.tools.procedures import list_all_procedures
             result = list_all_procedures(database_filter="Material")
 
             parsed = parse_result(result)
@@ -384,8 +384,8 @@ class TestListAllProceduresEdgeCases:
         mock_conn = MagicMock()
         mock_conn.cursor.return_value = mock_cursor
 
-        with patch("mssql_mcp.tools.procedures.get_connection", return_value=mock_conn):
-            from mssql_mcp.tools.procedures import list_all_procedures
+        with patch("mssql_agent_mcp.tools.procedures.get_connection", return_value=mock_conn):
+            from mssql_agent_mcp.tools.procedures import list_all_procedures
             result = list_all_procedures(include_definition=True)
 
             parsed = parse_result(result)
@@ -402,9 +402,9 @@ class TestProcedureToolsIntegration:
 
     def test_list_procedures_real(self, test_db_connection: Any) -> None:
         """Test listing procedures on real database."""
-        from mssql_mcp.tools.procedures import list_procedures
+        from mssql_agent_mcp.tools.procedures import list_procedures
 
-        with patch("mssql_mcp.tools.procedures.get_connection", return_value=test_db_connection):
+        with patch("mssql_agent_mcp.tools.procedures.get_connection", return_value=test_db_connection):
             result = list_procedures()
             parsed = parse_result(result)
             assert isinstance(parsed, (list, dict))

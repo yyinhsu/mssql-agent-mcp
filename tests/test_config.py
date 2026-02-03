@@ -1,5 +1,5 @@
 """
-Tests for mssql_mcp/config.py - Configuration module.
+Tests for mssql_agent_mcp/config.py - Configuration module.
 """
 import os
 import sys
@@ -10,9 +10,9 @@ import pytest
 def _reimport_config():
     """Force reimport of config module to pick up env var changes."""
     for mod in list(sys.modules.keys()):
-        if "mssql_mcp" in mod:
+        if "mssql_agent_mcp" in mod:
             del sys.modules[mod]
-    from mssql_mcp import config
+    from mssql_agent_mcp import config
     return config
 
 
@@ -109,32 +109,32 @@ class TestBlockedStatements:
 
     def test_blocked_statements_contains_insert(self) -> None:
         """Test that INSERT is blocked."""
-        from mssql_mcp.config import BLOCKED_STATEMENT_TYPES
+        from mssql_agent_mcp.config import BLOCKED_STATEMENT_TYPES
         assert "INSERT" in BLOCKED_STATEMENT_TYPES
 
     def test_blocked_statements_contains_update(self) -> None:
         """Test that UPDATE is blocked."""
-        from mssql_mcp.config import BLOCKED_STATEMENT_TYPES
+        from mssql_agent_mcp.config import BLOCKED_STATEMENT_TYPES
         assert "UPDATE" in BLOCKED_STATEMENT_TYPES
 
     def test_blocked_statements_contains_delete(self) -> None:
         """Test that DELETE is blocked."""
-        from mssql_mcp.config import BLOCKED_STATEMENT_TYPES
+        from mssql_agent_mcp.config import BLOCKED_STATEMENT_TYPES
         assert "DELETE" in BLOCKED_STATEMENT_TYPES
 
     def test_blocked_statements_contains_drop(self) -> None:
         """Test that DROP is blocked."""
-        from mssql_mcp.config import BLOCKED_STATEMENT_TYPES
+        from mssql_agent_mcp.config import BLOCKED_STATEMENT_TYPES
         assert "DROP" in BLOCKED_STATEMENT_TYPES
 
     def test_blocked_statements_contains_truncate(self) -> None:
         """Test that TRUNCATE is blocked."""
-        from mssql_mcp.config import BLOCKED_STATEMENT_TYPES
+        from mssql_agent_mcp.config import BLOCKED_STATEMENT_TYPES
         assert "TRUNCATE" in BLOCKED_STATEMENT_TYPES
 
     def test_blocked_statements_is_set(self) -> None:
         """Test that BLOCKED_STATEMENT_TYPES is a set."""
-        from mssql_mcp.config import BLOCKED_STATEMENT_TYPES
+        from mssql_agent_mcp.config import BLOCKED_STATEMENT_TYPES
         assert isinstance(BLOCKED_STATEMENT_TYPES, set)
 
 
@@ -148,25 +148,25 @@ class TestConfigExports:
 
     def test_config_exports_db_config(self) -> None:
         """Test that config exports DB_CONFIG."""
-        from mssql_mcp import config
+        from mssql_agent_mcp import config
         assert hasattr(config, "DB_CONFIG")
         assert isinstance(config.DB_CONFIG, dict)
 
     def test_config_exports_readonly_mode(self) -> None:
         """Test that config exports READONLY_MODE."""
-        from mssql_mcp import config
+        from mssql_agent_mcp import config
         assert hasattr(config, "READONLY_MODE")
         assert isinstance(config.READONLY_MODE, bool)
 
     def test_config_exports_blocked_statement_types(self) -> None:
         """Test that config exports BLOCKED_STATEMENT_TYPES."""
-        from mssql_mcp import config
+        from mssql_agent_mcp import config
         assert hasattr(config, "BLOCKED_STATEMENT_TYPES")
         assert isinstance(config.BLOCKED_STATEMENT_TYPES, set)
 
     def test_db_config_has_all_required_keys(self) -> None:
         """Test that DB_CONFIG has all required keys."""
-        from mssql_mcp.config import DB_CONFIG
+        from mssql_agent_mcp.config import DB_CONFIG
         required_keys = ["server", "database", "port"]
         for key in required_keys:
             assert key in DB_CONFIG, f"Missing key: {key}"

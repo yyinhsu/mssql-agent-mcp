@@ -1,5 +1,5 @@
 """
-Tests for mssql_mcp/tools/jobs.py - SQL Server Agent job tools.
+Tests for mssql_agent_mcp/tools/jobs.py - SQL Server Agent job tools.
 """
 import json
 import sys
@@ -13,7 +13,7 @@ import pytest
 def _reimport_modules():
     """Force reimport of modules to pick up env var changes."""
     for mod in list(sys.modules.keys()):
-        if "mssql_mcp" in mod:
+        if "mssql_agent_mcp" in mod:
             del sys.modules[mod]
 
 
@@ -52,8 +52,8 @@ class TestListAgentJobs:
         mock_conn = MagicMock()
         mock_conn.cursor.return_value = mock_cursor
 
-        with patch("mssql_mcp.tools.jobs.get_connection", return_value=mock_conn):
-            from mssql_mcp.tools.jobs import list_agent_jobs
+        with patch("mssql_agent_mcp.tools.jobs.get_connection", return_value=mock_conn):
+            from mssql_agent_mcp.tools.jobs import list_agent_jobs
             result = list_agent_jobs()
 
             parsed = parse_result(result)
@@ -71,8 +71,8 @@ class TestListAgentJobs:
         mock_conn = MagicMock()
         mock_conn.cursor.return_value = mock_cursor
 
-        with patch("mssql_mcp.tools.jobs.get_connection", return_value=mock_conn):
-            from mssql_mcp.tools.jobs import list_agent_jobs
+        with patch("mssql_agent_mcp.tools.jobs.get_connection", return_value=mock_conn):
+            from mssql_agent_mcp.tools.jobs import list_agent_jobs
             result = list_agent_jobs()
 
             parsed = parse_result(result)
@@ -106,8 +106,8 @@ class TestGetJobSteps:
         mock_conn = MagicMock()
         mock_conn.cursor.return_value = mock_cursor
 
-        with patch("mssql_mcp.tools.jobs.get_connection", return_value=mock_conn):
-            from mssql_mcp.tools.jobs import get_job_steps
+        with patch("mssql_agent_mcp.tools.jobs.get_connection", return_value=mock_conn):
+            from mssql_agent_mcp.tools.jobs import get_job_steps
             result = get_job_steps(job_name="TestJob")
 
             parsed = parse_result(result)
@@ -142,8 +142,8 @@ class TestGetJobDetails:
         mock_conn = MagicMock()
         mock_conn.cursor.return_value = mock_cursor
 
-        with patch("mssql_mcp.tools.jobs.get_connection", return_value=mock_conn):
-            from mssql_mcp.tools.jobs import get_job_details
+        with patch("mssql_agent_mcp.tools.jobs.get_connection", return_value=mock_conn):
+            from mssql_agent_mcp.tools.jobs import get_job_details
             result = get_job_details(job_name="TestJob")
 
             parsed = parse_result(result)
@@ -175,8 +175,8 @@ class TestGetJobSchedules:
         mock_conn = MagicMock()
         mock_conn.cursor.return_value = mock_cursor
 
-        with patch("mssql_mcp.tools.jobs.get_connection", return_value=mock_conn):
-            from mssql_mcp.tools.jobs import get_job_schedules
+        with patch("mssql_agent_mcp.tools.jobs.get_connection", return_value=mock_conn):
+            from mssql_agent_mcp.tools.jobs import get_job_schedules
             result = get_job_schedules(job_name="TestJob")
 
             parsed = parse_result(result)
@@ -210,8 +210,8 @@ class TestGetJobHistory:
         mock_conn = MagicMock()
         mock_conn.cursor.return_value = mock_cursor
 
-        with patch("mssql_mcp.tools.jobs.get_connection", return_value=mock_conn):
-            from mssql_mcp.tools.jobs import get_job_history
+        with patch("mssql_agent_mcp.tools.jobs.get_connection", return_value=mock_conn):
+            from mssql_agent_mcp.tools.jobs import get_job_history
             result = get_job_history(job_name="TestJob")
 
             parsed = parse_result(result)
@@ -229,8 +229,8 @@ class TestGetJobHistory:
         mock_conn = MagicMock()
         mock_conn.cursor.return_value = mock_cursor
 
-        with patch("mssql_mcp.tools.jobs.get_connection", return_value=mock_conn):
-            from mssql_mcp.tools.jobs import get_job_history
+        with patch("mssql_agent_mcp.tools.jobs.get_connection", return_value=mock_conn):
+            from mssql_agent_mcp.tools.jobs import get_job_history
             result = get_job_history(job_name="TestJob", limit=10)
 
             parsed = parse_result(result)
@@ -250,7 +250,7 @@ class TestExportEnabledJobsToFiles:
         monkeypatch.setenv("MSSQL_READONLY", "false")
         _reimport_modules()
 
-        from mssql_mcp.tools.jobs import export_enabled_jobs_to_files
+        from mssql_agent_mcp.tools.jobs import export_enabled_jobs_to_files
         assert callable(export_enabled_jobs_to_files)
 
     def test_export_jobs_handles_no_jobs(
@@ -267,8 +267,8 @@ class TestExportEnabledJobsToFiles:
         mock_conn = MagicMock()
         mock_conn.cursor.return_value = mock_cursor
 
-        with patch("mssql_mcp.tools.jobs.get_connection", return_value=mock_conn):
-            from mssql_mcp.tools.jobs import export_enabled_jobs_to_files
+        with patch("mssql_agent_mcp.tools.jobs.get_connection", return_value=mock_conn):
+            from mssql_agent_mcp.tools.jobs import export_enabled_jobs_to_files
             result = export_enabled_jobs_to_files(output_dir=str(temp_export_dir))
 
             # Should return some result (success message or empty result)
@@ -288,7 +288,7 @@ class TestUpdateJobStepFromFile:
         monkeypatch.setenv("MSSQL_READONLY", "true")
         _reimport_modules()
 
-        from mssql_mcp.tools.jobs import update_job_step_from_file
+        from mssql_agent_mcp.tools.jobs import update_job_step_from_file
         result = update_job_step_from_file(file_path="/fake/path/01_step.sql")
 
         parsed = parse_result(result)
@@ -299,7 +299,7 @@ class TestUpdateJobStepFromFile:
         monkeypatch.setenv("MSSQL_READONLY", "false")
         _reimport_modules()
 
-        from mssql_mcp.tools.jobs import update_job_step_from_file
+        from mssql_agent_mcp.tools.jobs import update_job_step_from_file
         result = update_job_step_from_file(file_path="/nonexistent/01_step.sql")
 
         parsed = parse_result(result)
@@ -320,8 +320,8 @@ class TestUpdateJobStepFromFile:
 
         step_file = sample_job_structure / "TestJob" / "01_step_one.sql"
 
-        with patch("mssql_mcp.tools.jobs.get_connection", return_value=mock_conn):
-            from mssql_mcp.tools.jobs import update_job_step_from_file
+        with patch("mssql_agent_mcp.tools.jobs.get_connection", return_value=mock_conn):
+            from mssql_agent_mcp.tools.jobs import update_job_step_from_file
             result = update_job_step_from_file(file_path=str(step_file))
 
             parsed = parse_result(result)
@@ -341,7 +341,7 @@ class TestCreateJobStepFromFile:
         monkeypatch.setenv("MSSQL_READONLY", "true")
         _reimport_modules()
 
-        from mssql_mcp.tools.jobs import create_job_step_from_file
+        from mssql_agent_mcp.tools.jobs import create_job_step_from_file
         result = create_job_step_from_file(file_path="/fake/path/new_step.sql")
 
         parsed = parse_result(result)
@@ -352,7 +352,7 @@ class TestCreateJobStepFromFile:
         monkeypatch.setenv("MSSQL_READONLY", "false")
         _reimport_modules()
 
-        from mssql_mcp.tools.jobs import create_job_step_from_file
+        from mssql_agent_mcp.tools.jobs import create_job_step_from_file
         result = create_job_step_from_file(file_path="/nonexistent/new_step.sql")
 
         parsed = parse_result(result)
@@ -374,7 +374,7 @@ class TestHelperFunctions:
         monkeypatch.setenv("MSSQL_READONLY", "false")
         _reimport_modules()
 
-        from mssql_mcp.tools.jobs import _get_existing_step_ids_from_folder
+        from mssql_agent_mcp.tools.jobs import _get_existing_step_ids_from_folder
 
         job_dir = sample_job_structure / "TestJob"
         step_ids = _get_existing_step_ids_from_folder(job_dir)
@@ -390,7 +390,7 @@ class TestHelperFunctions:
         monkeypatch.setenv("MSSQL_READONLY", "false")
         _reimport_modules()
 
-        from mssql_mcp.tools.jobs import _get_existing_step_ids_from_folder
+        from mssql_agent_mcp.tools.jobs import _get_existing_step_ids_from_folder
 
         empty_dir = tmp_path / "empty_job"
         empty_dir.mkdir()
@@ -411,8 +411,8 @@ class TestHelperFunctions:
         mock_conn = MagicMock()
         mock_conn.cursor.return_value = mock_cursor
 
-        with patch("mssql_mcp.tools.jobs.get_connection", return_value=mock_conn):
-            from mssql_mcp.tools.jobs import _get_next_available_step_id
+        with patch("mssql_agent_mcp.tools.jobs.get_connection", return_value=mock_conn):
+            from mssql_agent_mcp.tools.jobs import _get_next_available_step_id
 
             job_dir = sample_job_structure / "TestJob"
             next_id = _get_next_available_step_id(job_dir, "TestJob")
@@ -426,7 +426,7 @@ class TestHelperFunctions:
         monkeypatch.setenv("MSSQL_READONLY", "false")
         _reimport_modules()
 
-        from mssql_mcp.tools.jobs import _get_next_available_step_id
+        from mssql_agent_mcp.tools.jobs import _get_next_available_step_id
 
         job_dir = sample_job_structure / "TestJob"
         next_id = _get_next_available_step_id(job_dir, None)
@@ -446,8 +446,8 @@ class TestHelperFunctions:
         mock_conn = MagicMock()
         mock_conn.cursor.return_value = mock_cursor
 
-        with patch("mssql_mcp.tools.jobs.get_connection", return_value=mock_conn):
-            from mssql_mcp.tools.jobs import _get_procedure_definition
+        with patch("mssql_agent_mcp.tools.jobs.get_connection", return_value=mock_conn):
+            from mssql_agent_mcp.tools.jobs import _get_procedure_definition
 
             definition = _get_procedure_definition("TestDB", "dbo", "test_proc")
             assert definition is not None
@@ -465,8 +465,8 @@ class TestHelperFunctions:
         mock_conn = MagicMock()
         mock_conn.cursor.return_value = mock_cursor
 
-        with patch("mssql_mcp.tools.jobs.get_connection", return_value=mock_conn):
-            from mssql_mcp.tools.jobs import _get_procedure_definition
+        with patch("mssql_agent_mcp.tools.jobs.get_connection", return_value=mock_conn):
+            from mssql_agent_mcp.tools.jobs import _get_procedure_definition
 
             definition = _get_procedure_definition(None, "dbo", "nonexistent")
             assert definition is None
@@ -479,8 +479,8 @@ class TestHelperFunctions:
         mock_conn = MagicMock()
         mock_conn.cursor.side_effect = Exception("DB error")
 
-        with patch("mssql_mcp.tools.jobs.get_connection", return_value=mock_conn):
-            from mssql_mcp.tools.jobs import _get_procedure_definition
+        with patch("mssql_agent_mcp.tools.jobs.get_connection", return_value=mock_conn):
+            from mssql_agent_mcp.tools.jobs import _get_procedure_definition
 
             definition = _get_procedure_definition("TestDB", "dbo", "test_proc")
             assert definition is None
@@ -497,8 +497,8 @@ class TestHelperFunctions:
         mock_conn = MagicMock()
         mock_conn.cursor.return_value = mock_cursor
 
-        with patch("mssql_mcp.tools.jobs.get_connection", return_value=mock_conn):
-            from mssql_mcp.tools.jobs import _get_procedure_definitions_for_command
+        with patch("mssql_agent_mcp.tools.jobs.get_connection", return_value=mock_conn):
+            from mssql_agent_mcp.tools.jobs import _get_procedure_definitions_for_command
 
             sql_command = "EXEC dbo.my_procedure"
             definitions = _get_procedure_definitions_for_command(sql_command, "TestDB")
@@ -510,7 +510,7 @@ class TestHelperFunctions:
         monkeypatch.setenv("MSSQL_READONLY", "false")
         _reimport_modules()
 
-        from mssql_mcp.tools.jobs import _get_procedure_definitions_for_command
+        from mssql_agent_mcp.tools.jobs import _get_procedure_definitions_for_command
 
         sql_command = "SELECT * FROM Products"
         definitions = _get_procedure_definitions_for_command(sql_command, "TestDB")
@@ -536,7 +536,7 @@ class TestUpdateJobStepEdgeCases:
         txt_file = tmp_path / "01_step.txt"
         txt_file.write_text("SELECT 1;")
 
-        from mssql_mcp.tools.jobs import update_job_step_from_file
+        from mssql_agent_mcp.tools.jobs import update_job_step_from_file
         result = update_job_step_from_file(file_path=str(txt_file))
 
         parsed = parse_result(result)
@@ -552,7 +552,7 @@ class TestUpdateJobStepEdgeCases:
         sql_file = tmp_path / "invalid_name.sql"
         sql_file.write_text("SELECT 1;")
 
-        from mssql_mcp.tools.jobs import update_job_step_from_file
+        from mssql_agent_mcp.tools.jobs import update_job_step_from_file
         result = update_job_step_from_file(file_path=str(sql_file))
 
         parsed = parse_result(result)
@@ -582,9 +582,9 @@ class TestExportEnabledJobsToFiles:
         mock_conn = MagicMock()
         mock_conn.cursor.return_value = mock_cursor
 
-        with patch("mssql_mcp.tools.jobs.get_connection", return_value=mock_conn):
-            with patch("mssql_mcp.tools.jobs.rows_to_dicts", return_value=[]):
-                from mssql_mcp.tools.jobs import export_enabled_jobs_to_files
+        with patch("mssql_agent_mcp.tools.jobs.get_connection", return_value=mock_conn):
+            with patch("mssql_agent_mcp.tools.jobs.rows_to_dicts", return_value=[]):
+                from mssql_agent_mcp.tools.jobs import export_enabled_jobs_to_files
 
                 result = export_enabled_jobs_to_files(output_dir=str(tmp_path))
                 # Should return early with "No enabled jobs found"
@@ -604,8 +604,8 @@ class TestExportEnabledJobsToFiles:
         mock_conn = MagicMock()
         mock_conn.cursor.return_value = mock_cursor
 
-        with patch("mssql_mcp.tools.jobs.get_connection", return_value=mock_conn):
-            from mssql_mcp.tools.jobs import export_enabled_jobs_to_files
+        with patch("mssql_agent_mcp.tools.jobs.get_connection", return_value=mock_conn):
+            from mssql_agent_mcp.tools.jobs import export_enabled_jobs_to_files
 
             result = export_enabled_jobs_to_files(output_dir=str(tmp_path))
             # Result can be dict or string message
@@ -627,7 +627,7 @@ class TestCreateJobStepEdgeCases:
         monkeypatch.setenv("MSSQL_READONLY", "false")
         _reimport_modules()
 
-        from mssql_mcp.tools.jobs import create_job_step_from_file
+        from mssql_agent_mcp.tools.jobs import create_job_step_from_file
         result = create_job_step_from_file(file_path="/nonexistent/file.sql")
 
         parsed = parse_result(result)
@@ -644,7 +644,7 @@ class TestCreateJobStepEdgeCases:
         sql_file.parent.mkdir(parents=True, exist_ok=True)
         sql_file.write_text("SELECT 1;")
 
-        from mssql_mcp.tools.jobs import create_job_step_from_file
+        from mssql_agent_mcp.tools.jobs import create_job_step_from_file
         result = create_job_step_from_file(file_path=str(sql_file))
 
         parsed = parse_result(result)
@@ -661,7 +661,7 @@ class TestCreateJobStepEdgeCases:
         txt_file.parent.mkdir(parents=True, exist_ok=True)
         txt_file.write_text("SELECT 1;")
 
-        from mssql_mcp.tools.jobs import create_job_step_from_file
+        from mssql_agent_mcp.tools.jobs import create_job_step_from_file
         result = create_job_step_from_file(file_path=str(txt_file))
 
         parsed = parse_result(result)
@@ -678,9 +678,9 @@ class TestJobToolsIntegration:
 
     def test_list_agent_jobs_real(self, test_db_connection: Any) -> None:
         """Test listing jobs on real database."""
-        from mssql_mcp.tools.jobs import list_agent_jobs
+        from mssql_agent_mcp.tools.jobs import list_agent_jobs
 
-        with patch("mssql_mcp.tools.jobs.get_connection", return_value=test_db_connection):
+        with patch("mssql_agent_mcp.tools.jobs.get_connection", return_value=test_db_connection):
             result = list_agent_jobs()
             parsed = parse_result(result)
             assert isinstance(parsed, (list, dict))

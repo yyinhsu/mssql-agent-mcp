@@ -53,7 +53,7 @@ def env_readonly_true(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("MSSQL_READONLY", "true")
     # Force reimport of config to pick up new env var
     for mod in list(sys.modules.keys()):
-        if mod.startswith("mssql_mcp"):
+        if mod.startswith("mssql_agent_mcp"):
             del sys.modules[mod]
 
 
@@ -62,7 +62,7 @@ def env_readonly_false(monkeypatch: pytest.MonkeyPatch) -> None:
     """Set MSSQL_READONLY to false."""
     monkeypatch.setenv("MSSQL_READONLY", "false")
     for mod in list(sys.modules.keys()):
-        if mod.startswith("mssql_mcp"):
+        if mod.startswith("mssql_agent_mcp"):
             del sys.modules[mod]
 
 

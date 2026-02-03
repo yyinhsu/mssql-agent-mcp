@@ -9,6 +9,21 @@ description = "MCP server for Microsoft SQL Server with SQL Agent job management
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"
+authors = [
+    { name = "Ines Hsu", email = "yyinhsu@gmail.com" },
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Database",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+]
 keywords = [
     "mcp",
     "mssql",
@@ -27,6 +42,12 @@ dependencies = [
     "sqlparse>=0.5.0",
 ]
 
+[project.urls]
+Homepage = "https://github.com/yyinhsu/mssql-agent-mcp"
+Repository = "https://github.com/yyinhsu/mssql-agent-mcp"
+Documentation = "https://github.com/yyinhsu/mssql-agent-mcp#readme"
+Issues = "https://github.com/yyinhsu/mssql-agent-mcp/issues"
+Changelog = "https://github.com/yyinhsu/mssql-agent-mcp/blob/main/CHANGELOG.md"
 [project.optional-dependencies]
 azure = [
     "azure-identity>=1.15.0",
@@ -41,22 +62,25 @@ test = [
 ]
 
 [project.scripts]
-mssql-agent-mcp = "mssql_mcp.server:main"
+mssql-agent-mcp = "mssql_agent_mcp.server:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src"]
+packages = ["src/"]
+
+[tool.hatch.build.targets.wheel.sources]
+"src" = "mssql_agent_mcp"
 
 [tool.hatch.build.targets.sdist]
-include = ["src"]
+include = ["src", "README.md", "LICENSE", "pyproject.toml"]
+exclude = [
+    "tests/",
+    "docker-compose.test.yml",
+    "*.pyc",
+    "__pycache__/",
+]
 
 [tool.hatch.metadata]
 allow-direct-references = true
-
-[tool.hatch.build]
-sources = ["src"]
-
-[tool.hatch.build.targets.wheel.sources]
-"src" = "mssql_mcp"
 
 [tool.ruff]
 target-version = "py310"
@@ -80,7 +104,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.isort]
-known-first-party = ["mssql_mcp"]
+known-first-party = ["mssql_agent_mcp"]
 
 [tool.ruff.format]
 quote-style = "double"
@@ -91,7 +115,7 @@ skip-magic-trailing-comma = false
 testpaths = ["tests"]
 python_files = "test_*.py"
 python_functions = "test_*"
-addopts = "--cov=mssql_mcp --cov-report=term-missing --cov-fail-under=50"
+addopts = "--cov=mssql_agent_mcp --cov-report=term-missing --cov-fail-under=50"
 markers = [
     "unit: Unit tests that don't require external dependencies",
     "integration: Integration tests that require Docker SQL Server",
