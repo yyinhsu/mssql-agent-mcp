@@ -5,6 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-02-03
+
+### Added
+- **Granular permission controls** - Fine-grained write operation permissions beyond `MSSQL_READONLY`:
+  - `MSSQL_ALLOW_INSERT` - Control INSERT/MERGE statements (default: true)
+  - `MSSQL_ALLOW_UPDATE` - Control UPDATE statements (default: true)
+  - `MSSQL_ALLOW_DELETE` - Control DELETE/TRUNCATE statements (default: true)
+  - `MSSQL_ALLOW_DDL` - Control CREATE/ALTER/DROP/GRANT/REVOKE/DENY (default: true)
+  - `MSSQL_ALLOW_EXEC` - Control EXEC/EXECUTE and job step updates (default: true)
+- **Permission helper functions** in config module:
+  - `is_readonly()` - Check if read-only mode is enabled
+  - `is_insert_allowed()` - Check if INSERT operations are allowed
+  - `is_update_allowed()` - Check if UPDATE operations are allowed
+  - `is_delete_allowed()` - Check if DELETE operations are allowed
+  - `is_ddl_allowed()` - Check if DDL operations are allowed
+  - `is_exec_allowed()` - Check if EXEC operations are allowed
+  - `get_blocked_statements()` - Get set of currently blocked statement types
+  - `get_permission_summary()` - Get summary dict of all permission settings
+
+### Changed
+- `validate_query()` now uses dynamic blocked statement detection based on granular permissions
+- Tools now use permission functions instead of checking `READONLY_MODE` directly
+
 ## [1.0.0] - 2026-02-03
 
 ### Added
