@@ -57,6 +57,7 @@
 | **智慧檔案命名** | 自動重新命名檔案為 `{step_id}_{step_name}.sql` 格式 | 建立新作業步驟時防止衝突並維持一致性 |
 | **語法驗證** | 在套用變更前使用 `SET PARSEONLY` 檢查 | 在錯誤破壞生產環境作業之前先行捕捉 SQL 錯誤 |
 | **中繼資料標頭** | 在檔案註解中保留作業/程序的中繼資料 | 永遠不會遺失建立或修改時間等上下文資訊 |
+| **使用 FastMCP 建構** | 現代化、基於裝飾器的工具定義 | 更簡潔的程式碼、自動 schema 產生、更好的可維護性 |
 
 ### 與其他 MSSQL MCP 伺服器的比較
 
@@ -71,6 +72,7 @@
 | 從檔案更新作業 | ✅ | ❌ |
 | 預存程序匯出/匯入 | ✅ | ❌ |
 | 語法預先驗證 | ✅ | ❌ |
+| FastMCP 框架 | ✅ | ❌ |
 
 
 ## 預存程序管理
@@ -232,29 +234,152 @@ SQL 檔案必須遵循以下命名規則：
 
 step_id 決定作業中的執行順序。
 
+## 前置需求
+
+### ODBC 驅動程式安裝
+
+此套件需要 Microsoft ODBC Driver for SQL Server。根據您的作業系統安裝：
+
+**macOS:**
+```bash
+brew install unixodbc
+brew tap microsoft/mssql-release https://github.com/Microsoft/homebrew-mssql-release
+brew install msodbcsql18 mssql-tools18
+```
+
+**Ubuntu/Debian:**
+```bash
+curl https://packages.microsoft.com/keys/microsoft.asc | sudo apt-key add -
+curl https://packages.microsoft.com/config/ubuntu/$(lsb_release -rs)/prod.list | sudo tee /etc/apt/sources.list.d/mssql-release.list
+sudo apt-get update
+sudo ACCEPT_EULA=Y apt-get install -y msodbcsql18 mssql-tools18
+```
+
+**Windows:**
+從 [Microsoft ODBC Driver for SQL Server](https://docs.microsoft.com/en-us/sql/connect/odbc/download-odbc-driver-for-sql-server) 下載並安裝
+
+## 套件需求
+
+### Python 版本
+
+- **需求**：Python **>=3.10**
+
+### 核心相依套件
+
+| 套件 | 版本 | 用途 |
+|------|------|------|
+| `fastmcp` | >=2.0.0 | 高階 MCP 框架，自動產生 JSON schema |
+| `pyodbc` | >=5.0.0 | SQL Server 的 ODBC 資料庫連接 |
+| `sqlparse` | >=0.5.0 | SQL 解析與格式化 |
+
+> **備註**：此專案使用 [FastMCP](https://github.com/jlowin/fastmcp) 以獲得更簡潔、更易維護的程式碼。FastMCP 從 Python 型別提示自動產生 JSON schema，並提供裝飾器風格的工具定義。
+
+### 選用相依套件
+
+#### Azure 整合 (`[azure]`)
+| 套件 | 版本 | 用途 |
+|------|------|------|
+| `azure-identity` | >=1.15.0 | Azure Active Directory 驗證 |
+
+#### 開發用 (`[dev]`)
+| 套件 | 版本 | 用途 |
+|------|------|------|
+| `ruff` | >=0.4.0 | 程式碼檢查與格式化 |
+
+### 建置系統
+
+- 使用 **hatchling** 作為建置後端
+
 ## 安裝
 
 ### 使用 pip
 
 ```bash
-cd mssql_db_mcp
+pip install mssql-agent-mcp
+```
+
+### 包含 Azure AD 驗證支援
+
+```bash
+pip install mssql-agent-mcp[azure]
+```
+
+### 開發安裝
+
+```bash
+cd mssql-agent-mcp
 pip install -e .
 ```
 
-### 使用 uv（推薦）
+## 安全設定
 
+### 唯讀模式（預設）
+
+預設情況下，**寫入操作已停用** 以確保安全。伺服器以唯讀模式執行，以防止意外的資料修改。
+
+```env
+# 預設：啟用唯讀模式（適合探索資料）
+MSSQL_READONLY=true
+```
+
+**要啟用寫入操作**（`execute`、`update_procedure_from_file`、`create_job_step_from_file` 等工具需要）：
+
+```env
+# 啟用寫入操作（請謹慎使用）
+MSSQL_READONLY=false
+```
+
+### 環境變數
+
+| 變數 | 預設值 | 說明 |
+|------|--------|------|
+| `MSSQL_SERVER` | `localhost` | SQL Server 主機名稱或 IP |
+| `MSSQL_DATABASE` | `master` | 預設資料庫 |
+| `MSSQL_USER` | *（空）* | SQL Server 使用者名稱（用於 SQL 驗證） |
+| `MSSQL_PASSWORD` | *（空）* | SQL Server 密碼（用於 SQL 驗證） |
+| `MSSQL_PORT` | `1433` | SQL Server 連接埠 |
+| `MSSQL_DRIVER` | `ODBC Driver 18 for SQL Server` | ODBC 驅動程式名稱 |
+| `MSSQL_ENCRYPT` | `yes` | 連線加密（`yes`/`no`） |
+| `MSSQL_TRUST_SERVER_CERTIFICATE` | `no` | 信任自簽憑證（`yes`/`no`） |
+| `MSSQL_AUTH_MODE` | `sql` | 驗證模式：`sql`、`windows` 或 `azure` |
+| `MSSQL_READONLY` | `true` | 封鎖寫入操作（`true`/`false`） |
+
+### 驗證模式
+
+**SQL Server 驗證（預設）：**
+```env
+MSSQL_AUTH_MODE=sql
+MSSQL_USER=your_username
+MSSQL_PASSWORD=your_password
+```
+
+**Windows 驗證（整合式安全性）：**
+```env
+MSSQL_AUTH_MODE=windows
+# 不需要使用者名稱/密碼 - 使用目前的 Windows 認證
+```
+
+**Azure AD 驗證：**
 ```bash
-cd mssql_db_mcp
-uv pip install -e .
+# 安裝包含 Azure 支援
+pip install mssql-agent-mcp[azure]
+```
+```env
+MSSQL_AUTH_MODE=azure
+# 使用 DefaultAzureCredential - 支援受控識別、Azure CLI 等
+```
+
+### 雲端連線（Azure SQL）
+
+對於 Azure SQL Database，需要加密連線：
+
+```env
+MSSQL_SERVER=your-server.database.windows.net
+MSSQL_ENCRYPT=yes
+MSSQL_TRUST_SERVER_CERTIFICATE=no
 ```
 
 ## 設定
-
-根據 `.env.example` 建立 `.env` 檔案：
-
-```bash
-cp .env.example .env
-```
 
 設定您的資料庫連線：
 
@@ -264,6 +389,7 @@ MSSQL_DATABASE=your_database
 MSSQL_USER=your_username
 MSSQL_PASSWORD=your_password
 MSSQL_PORT=1433
+MSSQL_READONLY=false  # 如需寫入操作請啟用
 ```
 
 ## 在 Claude Desktop 中使用

@@ -1,0 +1,53 @@
+version: '3.8'
+
+services:
+  mssql-test:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: mssql-test-server
+    environment:
+      - ACCEPT_EULA=Y
+      - MSSQL_SA_PASSWORD=${MSSQL_SA_PASSWORD:-TestPassword123!}
+      - MSSQL_PID=Developer
+      - MSSQL_AGENT_ENABLED=true
+    ports:
+      - "1433:1433"
+    volumes:
+      - ./tests/init_test_db.sql:/docker-entrypoint-initdb.d/init_test_db.sql:ro
+      - mssql-test-data:/var/opt/mssql
+    healthcheck:
+      test: /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$${MSSQL_SA_PASSWORD:-TestPassword123!}" -C -Q "SELECT 1" -b -o /dev/null
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - mssql-test-network
+
+  # Init container to run the setup script after SQL Server is healthy
+  mssql-init:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: mssql-test-init
+    depends_on:
+      mssql-test:
+        condition: service_healthy
+    volumes:
+      - ./tests/init_test_db.sql:/init_test_db.sql:ro
+    environment:
+      - MSSQL_SA_PASSWORD=${MSSQL_SA_PASSWORD:-TestPassword123!}
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        echo "Waiting for SQL Server to be ready..."
+        sleep 5
+        echo "Running initialization script..."
+        /opt/mssql-tools18/bin/sqlcmd -S mssql-test -U sa -P "$${MSSQL_SA_PASSWORD}" -C -i /init_test_db.sql
+        echo "Database initialization complete!"
+    networks:
+      - mssql-test-network
+
+volumes:
+  mssql-test-data:
+
+networks:
+  mssql-test-network:
+    driver: bridge

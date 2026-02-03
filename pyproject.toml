@@ -19,22 +19,44 @@ keywords = [
     "stored-procedures",
     "devops",
     "model-context-protocol",
+    "fastmcp",
 ]
 dependencies = [
-    "mcp>=1.0.0",
-    "pymssql>=2.2.11",
+    "fastmcp>=2.0.0",
+    "pyodbc>=5.0.0",
+    "sqlparse>=0.5.0",
 ]
 
 [project.optional-dependencies]
+azure = [
+    "azure-identity>=1.15.0",
+]
 dev = [
     "ruff>=0.4.0",
+]
+test = [
+    "pytest>=8.0.0",
+    "pytest-cov>=4.0.0",
+    "pytest-docker>=3.0.0",
 ]
 
 [project.scripts]
 mssql-agent-mcp = "mssql_mcp.server:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/mssql_mcp"]
+packages = ["src"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src"]
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[tool.hatch.build]
+sources = ["src"]
+
+[tool.hatch.build.targets.wheel.sources]
+"src" = "mssql_mcp"
 
 [tool.ruff]
 target-version = "py310"
@@ -64,3 +86,16 @@ known-first-party = ["mssql_mcp"]
 quote-style = "double"
 indent-style = "space"
 skip-magic-trailing-comma = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = "test_*.py"
+python_functions = "test_*"
+addopts = "--cov=mssql_mcp --cov-report=term-missing --cov-fail-under=50"
+markers = [
+    "unit: Unit tests that don't require external dependencies",
+    "integration: Integration tests that require Docker SQL Server",
+]
+filterwarnings = [
+    "ignore::DeprecationWarning",
+]
