@@ -34,6 +34,11 @@ azure = [
 dev = [
     "ruff>=0.4.0",
 ]
+test = [
+    "pytest>=8.0.0",
+    "pytest-cov>=4.0.0",
+    "pytest-docker>=3.0.0",
+]
 
 [project.scripts]
 mssql-agent-mcp = "mssql_mcp.server:main"
@@ -81,3 +86,16 @@ known-first-party = ["mssql_mcp"]
 quote-style = "double"
 indent-style = "space"
 skip-magic-trailing-comma = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = "test_*.py"
+python_functions = "test_*"
+addopts = "--cov=mssql_mcp --cov-report=term-missing --cov-fail-under=50"
+markers = [
+    "unit: Unit tests that don't require external dependencies",
+    "integration: Integration tests that require Docker SQL Server",
+]
+filterwarnings = [
+    "ignore::DeprecationWarning",
+]
